@@ -9,4 +9,7 @@ public interface EventoSolicitudRepository extends JpaRepository<EventoSolicitud
     List<EventoSolicitud> findBySolicitudIdOrderByFechaHoraAscIdAsc(Long solicitudId);
 
     List<EventoSolicitud> findBySolicitudIdAndVisibleCiudadanoTrueOrderByFechaHoraAscIdAsc(Long solicitudId);
+
+    List<EventoSolicitud> findBySolicitudIdInAndTipoEventoInOrderByFechaHoraAscIdAsc(java.util.Collection<Long> solicitudIds,
+                                                                                    java.util.Collection<String> tipos);
 }

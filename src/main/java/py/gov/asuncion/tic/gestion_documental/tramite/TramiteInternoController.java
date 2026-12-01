@@ -19,11 +19,32 @@ import py.gov.asuncion.tic.gestion_documental.repository.UsuarioRepository;
 public class TramiteInternoController {
 
     private final TramiteInternoService servicio;
+    private final MetricasTramitesService metricas;
     private final UsuarioRepository usuarios;
 
-    public TramiteInternoController(TramiteInternoService servicio, UsuarioRepository usuarios) {
+    public TramiteInternoController(TramiteInternoService servicio, MetricasTramitesService metricas, UsuarioRepository usuarios) {
         this.servicio = servicio;
+        this.metricas = metricas;
         this.usuarios = usuarios;
+    }
+
+    // 📊 Tablero: período por defecto, los últimos 90 días
+    @GetMapping("/metricas")
+    public String tablero(@RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate desde,
+                          @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate hasta,
+                          Authentication auth, Model model) {
+        java.time.LocalDate fin = hasta != null ? hasta : java.time.LocalDate.now();
+        java.time.LocalDate inicio = desde != null ? desde : fin.minusDays(90);
+        if (inicio.isAfter(fin)) {
+            inicio = fin;
+        }
+        if (inicio.isBefore(fin.minusYears(3))) {
+            inicio = fin.minusYears(3); // el tablero carga los datos en memoria: períodos acotados
+        }
+        Usuario usuario = actual(auth);
+        model.addAttribute("usuario", usuario);
+        model.addAttribute("t", metricas.tablero(usuario, inicio, fin));
+        return "tramites/metricas";
     }
 
     @GetMapping
@@ -47,7 +68,9 @@ public class TramiteInternoController {
     public String detalle(@PathVariable Long id, Authentication auth, Model model) {
         Usuario usuario = actual(auth);
         model.addAttribute("usuario", usuario);
-        model.addAttribute("d", servicio.detalle(usuario, id));
+        TramiteInternoService.Detalle detalle = servicio.detalle(usuario, id);
+        model.addAttribute("d", detalle);
+        model.addAttribute("estimacion", metricas.estimacion(detalle.solicitud()));
         model.addAttribute("resultados", ResultadoTramite.values());
         return "tramites/solicitud";
     }

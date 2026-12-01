@@ -33,12 +33,14 @@ import java.util.NoSuchElementException;
 public class PortalController {
 
     private final PortalService portal;
+    private final MetricasTramitesService metricas;
     private final ConfiguracionPortal configuracion;
     private final HttpSessionSecurityContextRepository repositorioContexto;
 
-    public PortalController(PortalService portal, ConfiguracionPortal configuracion,
+    public PortalController(PortalService portal, MetricasTramitesService metricas, ConfiguracionPortal configuracion,
                             HttpSessionSecurityContextRepository repositorioContextoPortal) {
         this.portal = portal;
+        this.metricas = metricas;
         this.configuracion = configuracion;
         this.repositorioContexto = repositorioContextoPortal;
     }
@@ -124,7 +126,9 @@ public class PortalController {
 
     @GetMapping("/solicitudes/{numero}")
     public String detalle(@PathVariable String numero, Authentication auth, Model model) {
-        model.addAttribute("d", portal.detalle(sesion(auth), numero));
+        PortalService.Detalle detalle = portal.detalle(sesion(auth), numero);
+        model.addAttribute("d", detalle);
+        model.addAttribute("estimacion", metricas.estimacion(detalle.solicitud()));
         return "portal/solicitud";
     }
 

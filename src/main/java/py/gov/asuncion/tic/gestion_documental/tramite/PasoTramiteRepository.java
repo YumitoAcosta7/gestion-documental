@@ -10,4 +10,6 @@ public interface PasoTramiteRepository extends JpaRepository<PasoTramite, Intege
     List<PasoTramite> findByTipoTramiteIdOrderByOrdenAsc(Integer tipoTramiteId);
 
     Optional<PasoTramite> findByTipoTramiteIdAndOrden(Integer tipoTramiteId, Integer orden);
+
+    List<PasoTramite> findByTipoTramiteIdIn(java.util.Collection<Integer> tipoTramiteIds);
 }

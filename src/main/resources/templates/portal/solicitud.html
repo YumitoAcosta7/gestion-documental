@@ -21,6 +21,14 @@
                 <span th:text="${s.estado.name() == 'OBSERVADA' or s.estado.name() == 'PENDIENTE_PAGO'} ? 'Usted tiene hasta el ' : 'Plazo de la oficina: '"></span>
                 <strong th:text="${#temporals.format(s.plazoVence, 'dd/MM/yyyy')}"></strong>
             </div>
+            <div th:if="${estimacion != null}" class="small mt-1">
+                Culminación estimada: <strong th:text="${#temporals.format(estimacion.segunPlazos, 'dd/MM/yyyy')}"></strong>
+                <div th:if="${estimacion.segunTiemposReales != null}" class="text-muted">
+                    Según lo que tardan hoy los trámites:
+                    <strong th:text="${#temporals.format(estimacion.segunTiemposReales, 'dd/MM/yyyy')}"></strong>
+                </div>
+            </div>
+            <div th:if="${s.estado.name() == 'OBSERVADA'}" class="small mt-1 text-muted">La culminación depende de su respuesta.</div>
         </div>
     </div>
 

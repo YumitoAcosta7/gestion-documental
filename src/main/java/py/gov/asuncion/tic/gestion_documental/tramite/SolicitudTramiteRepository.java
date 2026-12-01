@@ -50,6 +50,21 @@ public interface SolicitudTramiteRepository extends JpaRepository<SolicitudTrami
         """)
     List<SolicitudTramite> bandeja(@Param("deps") Collection<Integer> deps, @Param("estados") Collection<EstadoSolicitud> estados);
 
+    // 📊 Tablero: las abiertas y las que se movieron desde la fecha, en las dependencias dadas
+    @Query("""
+        SELECT s FROM SolicitudTramite s JOIN FETCH s.tipoTramite t
+         WHERE (t.dependenciaRecepcionId IN :deps
+                OR EXISTS (SELECT 1 FROM PasoTramite p WHERE p.tipoTramiteId = t.id AND p.dependenciaId IN :deps))
+           AND (s.estado IN :abiertos OR s.fechaPresentacion >= :desde OR s.fechaAdmision >= :desde
+                OR s.fechaFinalizacion >= :desde)
+        """)
+    List<SolicitudTramite> paraMetricas(@Param("deps") Collection<Integer> deps, @Param("abiertos") Collection<EstadoSolicitud> abiertos,
+                                        @Param("desde") LocalDateTime desde);
+
+    // Estimación: las admitidas de un tipo desde una fecha, para medir cuánto tardan sus pasos de verdad
+    @Query("SELECT s FROM SolicitudTramite s JOIN FETCH s.tipoTramite t WHERE t.id = :tipoId AND s.fechaAdmision >= :desde")
+    List<SolicitudTramite> admitidasDesde(@Param("tipoId") Integer tipoId, @Param("desde") LocalDateTime desde);
+
     // Finalizadas, rechazadas o desistidas desde una fecha, para consulta
     @Query("""
         SELECT s FROM SolicitudTramite s JOIN FETCH s.tipoTramite t JOIN FETCH s.ciudadano

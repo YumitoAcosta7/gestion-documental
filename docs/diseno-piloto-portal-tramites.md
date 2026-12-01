@@ -110,6 +110,31 @@ obligatorio al finalizar.
 - `/tramites/{id}`: detalle, adjuntos, bitácora y acciones: admitir, observar, rechazar,
   cargar informe, aprobar, devolver informe, retroceder.
 
+## 4 bis. Tablero y estimación (§7 de las métricas)
+
+`/tramites/metricas` (mismo ámbito que la bandeja). Período elegible, por defecto los últimos 90 días.
+
+| Indicador | Definición |
+|---|---|
+| Iniciadas | Presentadas en el período |
+| Culminadas | Cerradas en el período (aprobadas, denegadas, no admitidas, desistidas), aunque se hayan iniciado antes |
+| Abiertas y vencidas | Foto de hoy, sin importar el período |
+| Mediana en la Municipalidad | Días hábiles de la presentación a la finalización, menos los que se esperó al contribuyente |
+| Espera del contribuyente | Promedio de días hábiles entre cada observación y su respuesta, y cuántas solicitudes se observaron |
+| Dónde están las abiertas | Quién la tiene hoy (mesa, oficina del paso o contribuyente), cuántas, vencidas, antigüedad promedio y la más antigua |
+| Tiempo de cada paso | Desde que el paso empieza (admisión o aprobación del anterior) hasta que se aprueba su informe, sin la espera del contribuyente; mediana, máximo y porcentaje dentro del plazo |
+
+**Fecha estimada de culminación** (portal y detalle interno), solo para solicitudes presentadas o en trámite:
+
+- *Según plazos*: el vencimiento del paso en curso más los días hábiles de los pasos que faltan.
+- *Según tiempos reales*: la mediana de cada paso en los últimos 180 días, cuando hay al menos 3 casos; si no, ese paso
+  se cuenta con su plazo. Si ningún paso tiene casos suficientes, no se muestra.
+- Observada o pendiente de pago: no hay estimación, depende del contribuyente.
+
+El tablero carga en memoria las solicitudes del ámbito que se movieron en el período (como máximo 3 años). Alcanza
+para el piloto; con el volumen de GEO (unos 40.000 expedientes por año) conviene pasar los cálculos a consultas SQL
+agregadas.
+
 ## 5. Configuración del trámite piloto (V30)
 
 Cargada por la migración, **a confirmar con la DPU**:

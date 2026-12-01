@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de trámites - Gestión Documental</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('tablero')}"></aside>
+<div class="container-fluid py-3 px-4" th:with="r=${t.resumen}">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">Tablero de trámites</h1>
+            <div class="cabecera-detalle">Trámites del portal en las dependencias por las que usted actúa. Tiempos en días hábiles.</div>
+        </div>
+        <span class="small fw-semibold" th:text="${usuario.username}">usuario</span>
+    </div>
+
+    <form th:action="@{/tramites/metricas}" method="get" class="row g-2 align-items-end bg-white border rounded-3 p-2 m-0 mb-3 small">
+        <div class="col-auto">
+            <label class="form-label mb-0" for="desde">Desde</label>
+            <input type="date" id="desde" name="desde" class="form-control form-control-sm" th:value="${t.desde}">
+        </div>
+        <div class="col-auto">
+            <label class="form-label mb-0" for="hasta">Hasta</label>
+            <input type="date" id="hasta" name="hasta" class="form-control form-control-sm" th:value="${t.hasta}">
+        </div>
+        <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Ver</button></div>
+        <div class="col-auto ms-auto"><a th:href="@{/tramites}" class="btn btn-outline-primary btn-sm"><i class="bi bi-inbox" aria-hidden="true"></i> Bandeja</a></div>
+    </form>
+
+    <!-- Resumen -->
+    <div class="row g-2 mb-3">
+        <div class="col-6 col-lg-2"><div class="kpi-card card p-2 h-100"><div class="small text-muted">Iniciadas en el período</div><div class="fs-4 fw-semibold" th:text="${r.iniciadas}">0</div></div></div>
+        <div class="col-6 col-lg-2"><div class="kpi-card card p-2 h-100"><div class="small text-muted">Culminadas en el período</div><div class="fs-4 fw-semibold" th:text="${r.culminadas()}">0</div>
+            <div class="small text-muted" th:text="${r.aprobadas} + ' aprob. · ' + ${r.denegadas} + ' deneg. · ' + ${r.rechazadas} + ' no adm. · ' + ${r.desistidas} + ' desist.'"></div></div></div>
+        <div class="col-6 col-lg-2"><div class="kpi-card card p-2 h-100"><div class="small text-muted">Abiertas hoy</div><div class="fs-4 fw-semibold" th:text="${r.abiertas}">0</div></div></div>
+        <div class="col-6 col-lg-2"><div class="kpi-card card bg-danger p-2 h-100"><div class="small text-muted">Vencidas hoy</div><div class="fs-4 fw-semibold" th:classappend="${r.vencidas > 0} ? 'vencida'" th:text="${r.vencidas}">0</div></div></div>
+        <div class="col-6 col-lg-2"><div class="kpi-card card p-2 h-100"><div class="small text-muted">Mediana en la Municipalidad</div>
+            <div class="fs-4 fw-semibold" th:text="${r.medianaDiasOficina != null ? #numbers.formatDecimal(r.medianaDiasOficina, 1, 1, 'COMMA') + ' d' : '—'}">—</div>
+            <div class="small text-muted">de los trámites finalizados</div></div></div>
+        <div class="col-6 col-lg-2"><div class="kpi-card card bg-warning p-2 h-100"><div class="small text-muted">Promedio esperando al contribuyente</div>
+            <div class="fs-4 fw-semibold" th:text="${r.promedioDiasContribuyente != null ? #numbers.formatDecimal(r.promedioDiasContribuyente, 1, 1, 'COMMA') + ' d' : '—'}">—</div>
+            <div class="small text-muted" th:text="${r.observadas} + ' observadas; no cuenta como demora de la oficina'"></div></div></div>
+    </div>
+
+    <!-- Dónde están las abiertas -->
+    <section class="bg-white border rounded-3 p-3 mb-3">
+        <h2 class="h6 fw-semibold">Dónde están las solicitudes abiertas hoy</h2>
+        <p th:if="${#lists.isEmpty(t.oficinas)}" class="small text-muted mb-0">No hay solicitudes abiertas.</p>
+        <table th:unless="${#lists.isEmpty(t.oficinas)}" class="table table-sm small align-middle mb-0">
+            <thead><tr><th>Quién la tiene</th><th style="width: 30%">Abiertas</th><th class="text-end">Vencidas</th><th class="text-end">Antigüedad promedio</th><th>La más antigua</th></tr></thead>
+            <tbody>
+            <tr th:each="o : ${t.oficinas}">
+                <td th:text="${o.oficina}">Oficina</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="flex-grow-1 bg-light rounded" style="height: .6rem;">
+                            <div class="rounded" th:style="'height: .6rem; background-color: var(--gd-primario-medio); width: ' + ${t.maximoAbiertas > 0 ? 100 * o.abiertas / t.maximoAbiertas : 0} + '%'"></div>
+                        </div>
+                        <span class="fw-semibold" th:text="${o.abiertas}">0</span>
+                    </div>
+                </td>
+                <td class="text-end" th:classappend="${o.vencidas > 0} ? 'vencida'" th:text="${o.vencidas}">0</td>
+                <td class="text-end" th:text="${o.antiguedadPromedio} + ' días'">0</td>
+                <td><a th:href="@{/tramites/{id}(id=${o.masAntiguaId})}" th:text="${o.masAntigua}"></a>
+                    <span class="text-muted" th:text="'(' + ${o.antiguedadMaxima} + ' días)'"></span></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="small text-muted mt-2 mb-0">Antigüedad en días corridos desde la presentación.</p>
+    </section>
+
+    <!-- Iniciados contra culminados -->
+    <section class="bg-white border rounded-3 p-3 mb-3">
+        <h2 class="h6 fw-semibold">Iniciados contra culminados, por trámite</h2>
+        <p th:if="${#lists.isEmpty(t.tipos)}" class="small text-muted mb-0">Sin movimiento en el período.</p>
+        <table th:unless="${#lists.isEmpty(t.tipos)}" class="table table-sm small align-middle mb-0">
+            <thead><tr><th>Trámite</th><th class="text-end">Iniciados</th><th class="text-end">Aprobados</th><th class="text-end">Denegados</th>
+                <th class="text-end">No admitidos</th><th class="text-end">Desistidos</th><th class="text-end">Siguen abiertos</th>
+                <th class="text-end">Culminación</th><th class="text-end">Mediana en la Municipalidad</th></tr></thead>
+            <tbody>
+            <tr th:each="x : ${t.tipos}">
+                <td th:text="${x.tipo}">Trámite</td>
+                <td class="text-end" th:text="${x.iniciadas}"></td>
+                <td class="text-end" th:text="${x.aprobadas}"></td>
+                <td class="text-end" th:text="${x.denegadas}"></td>
+                <td class="text-end" th:text="${x.rechazadas}"></td>
+                <td class="text-end" th:text="${x.desistidas}"></td>
+                <td class="text-end" th:text="${x.enCurso}"></td>
+                <td class="text-end" th:text="${x.porcentajeCulminacion()} + ' %'"></td>
+                <td class="text-end" th:text="${x.medianaDiasOficina != null ? #numbers.formatDecimal(x.medianaDiasOficina, 1, 1, 'COMMA') + ' d' : '—'}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="small text-muted mt-2 mb-0">Iniciados: presentados en el período. Culminados: cerrados en el período, aunque se hayan iniciado antes.</p>
+    </section>
+
+    <!-- Tiempo de cada paso -->
+    <section class="bg-white border rounded-3 p-3 mb-3">
+        <h2 class="h6 fw-semibold">Tiempo de cada paso</h2>
+        <p th:if="${#lists.isEmpty(t.pasos)}" class="small text-muted mb-0">Todavía no hay pasos terminados en el período.</p>
+        <table th:unless="${#lists.isEmpty(t.pasos)}" class="table table-sm small align-middle mb-0">
+            <thead><tr><th>Trámite</th><th>Paso</th><th>Oficina</th><th class="text-end">Plazo</th><th class="text-end">Veces</th>
+                <th class="text-end">Mediana</th><th class="text-end">Máximo</th><th class="text-end">Dentro del plazo</th></tr></thead>
+            <tbody>
+            <tr th:each="p : ${t.pasos}">
+                <td th:text="${p.tipo}"></td>
+                <td th:text="${p.orden == 0 ? 'Mesa: ' + p.nombre : p.orden + '. ' + p.nombre}"></td>
+                <td th:text="${p.oficina}"></td>
+                <td class="text-end" th:text="${p.plazo} + ' d'"></td>
+                <td class="text-end" th:text="${p.veces}"></td>
+                <td class="text-end" th:classappend="${p.mediana > p.plazo} ? 'vencida'" th:text="${#numbers.formatDecimal(p.mediana, 1, 1, 'COMMA')} + ' d'"></td>
+                <td class="text-end" th:text="${p.maximo} + ' d'"></td>
+                <td class="text-end" th:classappend="${p.porcentajeEnPlazo < 80} ? 'vencida'" th:text="${p.porcentajeEnPlazo} + ' %'"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="small text-muted mt-2 mb-0">Tiempo de la oficina: desde que el paso empieza hasta que se aprueba su informe, sin los días en que se esperó al contribuyente. En rojo, la mediana por encima del plazo o menos del 80 % dentro del plazo.</p>
+    </section>
+</div>
+</body>
+</html>

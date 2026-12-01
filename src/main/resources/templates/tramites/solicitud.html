@@ -11,7 +11,7 @@
 </head>
 <body class="con-lateral">
 <th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
-<aside th:replace="~{tramites/lateral :: lateral}"></aside>
+<aside th:replace="~{tramites/lateral :: lateral('bandeja')}"></aside>
 <div class="container-fluid py-3 px-4" th:with="s=${d.solicitud}, a=${d.acciones}">
     <div class="cabecera">
         <div>
@@ -27,6 +27,10 @@
             <div th:if="${s.plazoVence != null}" class="small mt-1" th:classappend="${s.vencida()} ? 'vencida'">
                 Vence: <span th:text="${#temporals.format(s.plazoVence, 'dd/MM/yyyy')}"></span>
                 <span th:if="${s.estado.name() == 'OBSERVADA'}">(plazo del contribuyente)</span>
+            </div>
+            <div th:if="${estimacion != null}" class="small mt-1 text-muted">
+                Culminación estimada: <span th:text="${#temporals.format(estimacion.segunPlazos, 'dd/MM/yyyy')}"></span> según plazos<th:block th:if="${estimacion.segunTiemposReales != null}">,
+                <span th:text="${#temporals.format(estimacion.segunTiemposReales, 'dd/MM/yyyy')}"></span> según tiempos reales</th:block>
             </div>
         </div>
     </div>

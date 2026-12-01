@@ -12,4 +12,6 @@ public interface InformeTramiteRepository extends JpaRepository<InformeTramite, 
     Optional<InformeTramite> findBySolicitudIdAndEstado(Long solicitudId, String estado);
 
     Optional<InformeTramite> findByIdAndSolicitudId(Long id, Long solicitudId);
+
+    List<InformeTramite> findBySolicitudIdIn(java.util.Collection<Long> solicitudIds);
 }

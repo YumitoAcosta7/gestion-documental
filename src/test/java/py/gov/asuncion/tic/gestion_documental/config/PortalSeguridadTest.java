@@ -40,6 +40,7 @@ class PortalSeguridadTest {
     @MockitoBean PortalService portalService;
     @MockitoBean ConfiguracionPortal configuracion;
     @MockitoBean TramiteInternoService tramiteInternoService;
+    @MockitoBean MetricasTramitesService metricasTramitesService;
     @MockitoBean DocumentoEmitidoRepository emitidos;
     @MockitoBean AlmacenTramites almacen;
     @MockitoBean UsuarioRepository usuarioRepository;
