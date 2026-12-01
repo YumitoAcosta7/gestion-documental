@@ -6,7 +6,7 @@
     <div th:replace="~{fragments/marca :: titulo}"></div>
     <nav class="lateral-nav">
         <a th:href="@{/}" class="lateral-item"><i class="bi bi-inbox" aria-hidden="true"></i>Bandeja</a>
-        <a th:href="@{/tramites}" class="lateral-item" th:classappend="${activo == 'bandeja'} ? 'activo'"><i class="bi bi-globe2" aria-hidden="true"></i>Trámites del portal</a>
+        <a sec:authorize="hasAuthority('PERMISO_REGISTRAR_ACTUACION')" th:href="@{/tramites}" class="lateral-item" th:classappend="${activo == 'bandeja'} ? 'activo'"><i class="bi bi-globe2" aria-hidden="true"></i>Trámites del portal</a>
         <a th:href="@{/tramites/metricas}" class="lateral-item" th:classappend="${activo == 'tablero'} ? 'activo'"><i class="bi bi-speedometer2" aria-hidden="true"></i>Tablero de trámites</a>
         <a sec:authorize="hasAuthority('PERMISO_VER_REPORTES')" th:href="@{/reportes}" class="lateral-item"><i class="bi bi-bar-chart" aria-hidden="true"></i>Reportes</a>
     </nav>

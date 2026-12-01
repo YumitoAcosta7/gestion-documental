@@ -131,6 +131,25 @@ obligatorio al finalizar.
   se cuenta con su plazo. Si ningún paso tiene casos suficientes, no se muestra.
 - Observada o pendiente de pago: no hay estimación, depende del contribuyente.
 
+### Decisiones y datos sensibles
+
+**Decisiones del período** (todos los que ven el tablero, en su ámbito): cada trámite cerrado con fecha, resultado
+(aprobado, denegado, no admitido, desistido por el contribuyente, archivado sin respuesta), quién **propuso** (cargó el
+informe), quién **decidió** (lo aprobó, no admitió la solicitud o la archivó) y el **motivo**. Filtros por resultado,
+funcionario y trámite. **Sin datos del contribuyente**: si desistió, figura como "El contribuyente".
+
+**Decisiones por funcionario** (dato sensible): solo con el rol **AUDITOR** (V31), que da `VER_DECISIONES` y nada más:
+no tramita ni entra a la bandeja. Como toda asignación, la aprueba otro administrador, y la cuenta queda como sensible
+(su contraseña se restablece con segunda firma).
+
+- Cada consulta del resumen y cada exportación a CSV quedan en la auditoría del sistema (`CONSULTA_DECISIONES_POR_FUNCIONARIO`,
+  `EXPORTACION_DECISIONES`), con período y filtros.
+- Tasas con su volumen ("4 de 11, 36 %") y la proporción del área; orden alfabético, sin ranking.
+- **Atípico** = al menos 5 decisiones y una proporción negativa del doble de la del área y 20 puntos por encima. Señala
+  casos para revisar, no una falta: quien atiende la mesa, por ejemplo, solo decide no admisiones.
+- Pendiente institucional: una resolución que diga qué se mide, para qué, quién lo ve y cuánto se guarda (revisión de la
+  DAJ), y avisar a los funcionarios antes de activarlo.
+
 El tablero carga en memoria las solicitudes del ámbito que se movieron en el período (como máximo 3 años). Alcanza
 para el piloto; con el volumen de GEO (unos 40.000 expedientes por año) conviene pasar los cálculos a consultas SQL
 agregadas.

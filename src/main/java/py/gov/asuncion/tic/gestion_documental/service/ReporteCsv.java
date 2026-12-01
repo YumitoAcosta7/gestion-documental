@@ -70,7 +70,7 @@ public final class ReporteCsv {
     }
 
     // Un asunto lo escribe cualquiera: lo que Excel tomaría como fórmula se exporta como texto
-    static String celda(String valor) {
+    public static String celda(String valor) {
         String v = valor == null ? "" : valor;
         if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) {
             v = "'" + v;

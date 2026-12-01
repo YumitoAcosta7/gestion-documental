@@ -1,5 +1,8 @@
 package py.gov.asuncion.tic.gestion_documental.tramite;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
@@ -11,6 +14,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import py.gov.asuncion.tic.gestion_documental.domain.Usuario;
 import py.gov.asuncion.tic.gestion_documental.repository.UsuarioRepository;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 
 // 🏛️ Bandeja y acciones de los funcionarios sobre las solicitudes del portal. SecurityConfig exige
 // REGISTRAR_ACTUACION para /tramites; el ámbito y el rol por dependencia los controla TramiteInternoService.
@@ -28,23 +35,53 @@ public class TramiteInternoController {
         this.usuarios = usuarios;
     }
 
-    // 📊 Tablero: período por defecto, los últimos 90 días
+    // 📊 Tablero: período por defecto, los últimos 90 días. "porFuncionario" muestra el resumen sensible
+    // (solo AUDITOR; cada consulta queda en la auditoría del sistema)
     @GetMapping("/metricas")
-    public String tablero(@RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate desde,
-                          @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate hasta,
+    public String tablero(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+                          @RequestParam(required = false) String resultado, @RequestParam(required = false) String persona,
+                          @RequestParam(required = false) String tipo, @RequestParam(defaultValue = "false") boolean porFuncionario,
                           Authentication auth, Model model) {
-        java.time.LocalDate fin = hasta != null ? hasta : java.time.LocalDate.now();
-        java.time.LocalDate inicio = desde != null ? desde : fin.minusDays(90);
+        LocalDate[] periodo = periodo(desde, hasta);
+        Usuario usuario = actual(auth);
+        model.addAttribute("usuario", usuario);
+        model.addAttribute("t", metricas.tablero(usuario, periodo[0], periodo[1], new MetricasTramitesService.Filtro(resultado, persona, tipo)));
+        model.addAttribute("resultadosDecision", List.of(CalculoMetricas.APROBADO, CalculoMetricas.DENEGADO, CalculoMetricas.NO_ADMITIDO,
+                CalculoMetricas.DESISTIDO, CalculoMetricas.ARCHIVADO));
+        if (porFuncionario) {
+            try {
+                model.addAttribute("personas", metricas.resumenPorFuncionario(usuario, periodo[0], periodo[1]));
+            } catch (AccessDeniedException e) {
+                model.addAttribute("error", e.getMessage());
+            }
+        }
+        return "tramites/metricas";
+    }
+
+    @GetMapping("/metricas/decisiones.csv")
+    public ResponseEntity<byte[]> exportarDecisiones(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+                                                     @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+                                                     @RequestParam(required = false) String resultado, @RequestParam(required = false) String persona,
+                                                     @RequestParam(required = false) String tipo, Authentication auth) {
+        LocalDate[] periodo = periodo(desde, hasta);
+        byte[] csv = metricas.exportarDecisiones(actual(auth), periodo[0], periodo[1], new MetricasTramitesService.Filtro(resultado, persona, tipo));
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"decisiones-" + periodo[0] + "-a-" + periodo[1] + ".csv\"")
+                .body(csv);
+    }
+
+    private static LocalDate[] periodo(LocalDate desde, LocalDate hasta) {
+        LocalDate fin = hasta != null ? hasta : LocalDate.now();
+        LocalDate inicio = desde != null ? desde : fin.minusDays(90);
         if (inicio.isAfter(fin)) {
             inicio = fin;
         }
         if (inicio.isBefore(fin.minusYears(3))) {
             inicio = fin.minusYears(3); // el tablero carga los datos en memoria: períodos acotados
         }
-        Usuario usuario = actual(auth);
-        model.addAttribute("usuario", usuario);
-        model.addAttribute("t", metricas.tablero(usuario, inicio, fin));
-        return "tramites/metricas";
+        return new LocalDate[]{inicio, fin};
     }
 
     @GetMapping

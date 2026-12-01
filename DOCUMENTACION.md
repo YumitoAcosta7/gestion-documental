@@ -60,6 +60,7 @@ Todos los PDF, incluidos los históricos, están en `app.upload.dir`. Los archiv
 | `V16__rendimiento_organigrama_y_bandejas.sql` | Auditoría B1 y B2. Versión del organigrama, que permite a la aplicación tenerlo en memoria hasta que cambie, e índices de bandejas y ámbito |
 | `V22__buscador_trigramas.sql` | Instala `pg_trgm`, si el rol puede, y crea índices de trigramas para buscar texto en CUTI, asunto, números y ubicación. Si no puede instalarla, avisa y no falla |
 | `V30__portal_tramites.sql` | **Piloto** (rama `feature/piloto-portal-tramites`). Trámites mapeados y portal del contribuyente: catálogo (`tipos_tramite`, `pasos_tramite`, `requisitos_tramite`, `campos_tramite`), `ciudadanos`, `solicitudes_tramite` y sus datos, adjuntos, pagos, informes, documentos emitidos y la bitácora `eventos_solicitud` (inmutable con `fn_bitacora_inmutable` de la V14). Carga el informe de uso de suelo **sin publicarlo**. Ver `docs/diseno-piloto-portal-tramites.md` |
+| `V31__rol_auditor.sql` | **Piloto.** Rol `AUDITOR` en las asignaciones: ve las decisiones de los trámites por funcionario y las exporta, sin tramitar |
 | `V21__legajo_salida.sql` | Legajo de la salida: qué informes y memos del expediente componen la respuesta remitida |
 | `V20__indice_actuacion_padre.sql` | Índice de `actuacion_padre_id`, que vincula cada respuesta con su pedido de informe |
 | `V19__indice_finalizados.sql` | Índice del historial de finalizados (los 50 más recientes, ordenados por fecha de salida) |
@@ -185,6 +186,7 @@ Las acciones las decide un único componente, `PoliticaAcceso`, a partir de las 
 | `OPERADOR` | Actuaciones: informes, memos, devoluciones, confirmar pases recibidos, guardar en los biblioratos de su dependencia |
 | `ADMIN_SISTEMA` | Administrar el sistema (`ADMINISTRAR_SISTEMA`): usuarios, asignaciones, suplencias y feriados. **No** da acceso a expedientes: esa asignación no cuenta para el ámbito de visibilidad |
 | `CONSULTA` | Solo lectura |
+| `AUDITOR` | Ve las decisiones de los trámites del portal por funcionario y las exporta (`VER_DECISIONES`). No tramita. Cuenta sensible; cada consulta y exportación queda en la auditoría del sistema |
 | (sin asignaciones vigentes) | Como `OPERADOR` de su propia dependencia |
 
 Un usuario con varias asignaciones suma sus acciones. `usuarios.rol` ya no se usa para autorizar; se conserva hasta retirarlo.
@@ -335,7 +337,7 @@ Diseño, reglas y pendientes externos en [docs/diseno-piloto-portal-tramites.md]
 
 - **Portal** (`/portal`, cadena de seguridad propia `PortalSecurityConfig`): el contribuyente se identifica, presenta la solicitud con datos, PDF y declaración jurada, paga la tasa, responde observaciones, desiste y descarga el resultado. Su sesión se guarda en otro atributo (`PORTAL_CONTEXTO`): no abre el sistema interno.
 - **Mesa virtual y pasos** (`/tramites`, permiso `REGISTRAR_ACTUACION`; ámbito y rol por dependencia en `TramiteInternoService`): admitir (da número de expediente de la serie CUTI de la cabecera), observar, rechazar, cargar el informe del paso y aprobarlo (otro `RESPONSABLE`, nunca quien lo cargó), devolverlo, volver al paso anterior, archivar por falta de respuesta.
-- **Tablero** (`/tramites/metricas`, `MetricasTramitesService` y `CalculoMetricas`): iniciadas contra culminadas, abiertas y vencidas por quién las tiene, antigüedad, tiempo de cada paso contra su plazo y espera del contribuyente aparte. La **fecha estimada de culminación** se muestra en el portal y en el detalle interno, según plazos y según los tiempos reales de los últimos 180 días.
+- **Tablero** (`/tramites/metricas`, `MetricasTramitesService` y `CalculoMetricas`): iniciadas contra culminadas, abiertas y vencidas por quién las tiene, antigüedad, tiempo de cada paso contra su plazo y espera del contribuyente aparte. La **fecha estimada de culminación** se muestra en el portal y en el detalle interno, según plazos y según los tiempos reales de los últimos 180 días. **Decisiones del período**: quién propuso, quién decidió y por qué, sin datos del contribuyente; el resumen por funcionario y la exportación, solo con el rol `AUDITOR`.
 - **Emisión**: al aprobar el último paso, el PDF lleva en cada página el expediente, el código de verificación y un QR. `/verificar/{código}` es público.
 - **Configuración** (`application.properties`): `app.portal.identidad` (`ninguna` por defecto; `simulada` solo en pruebas; `mitic` pendiente), `app.portal.pago` (`ninguno` / `simulado`), `app.portal.url-publica`, `app.portal.max-solicitudes-dia`, `app.tramites.dir` (incluir en los respaldos).
 - **Pruebas**: `PiezasDelPortalTest` (plazos, código, estampado y QR) y `PortalSeguridadTest` (puertas de las dos cadenas).

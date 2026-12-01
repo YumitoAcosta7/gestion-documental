@@ -6,5 +6,6 @@ public enum RolAsignacion {
     MESA_ENTRADA,
     RESPONSABLE,
     OPERADOR,
-    CONSULTA
+    CONSULTA,
+    AUDITOR     // ve las decisiones de los trámites por funcionario y las exporta (V31); no tramita
 }

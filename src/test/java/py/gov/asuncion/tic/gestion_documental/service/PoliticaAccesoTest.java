@@ -32,8 +32,23 @@ class PoliticaAccesoTest {
 
     @Test
     void mesaDeEntradaHaceTodoElTramiteSinAdministrarElSistema() {
-        assertEquals(EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA)),
+        // Tampoco ve las decisiones por funcionario: eso es del rol AUDITOR (V31)
+        assertEquals(EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA, Accion.VER_DECISIONES)),
                 politica.acciones(usuarioCon(RolAsignacion.MESA_ENTRADA)));
+    }
+
+    @Test
+    void elAuditorSoloVeLasDecisionesSinTramitar() {
+        assertEquals(EnumSet.of(Accion.VER_DECISIONES), politica.acciones(usuarioCon(RolAsignacion.AUDITOR)));
+    }
+
+    @Test
+    void ningunRolDeTramiteVeLasDecisionesPorFuncionario() {
+        for (RolAsignacion r : RolAsignacion.values()) {
+            if (r != RolAsignacion.AUDITOR) {
+                assertFalse(politica.puede(usuarioCon(r), Accion.VER_DECISIONES), r.name());
+            }
+        }
     }
 
     @Test

@@ -177,6 +177,101 @@ class MetricasTramitesTest {
         assertNull(esperas.get(1).hasta(), "sigue esperando");
     }
 
+    // ── Decisiones ──────────────────────────────────────────────────────────────────
+
+    private static List<CalculoMetricas.Decision> decisionesDeEjemplo() {
+        CalculoMetricas.Datos d = datos();
+        // Solicitud 3 (no admitida) la rechazó la mesa; se agrega una desistida por el contribuyente y una archivada
+        SolicitudTramite desistida = solicitud(4, EstadoSolicitud.DESISTIDA, dia(11, 14));
+        desistida.setFechaFinalizacion(dia(11, 16));
+        desistida.setObservacion("Ya no lo necesito");
+        SolicitudTramite archivada = solicitud(5, EstadoSolicitud.DESISTIDA, dia(11, 14));
+        archivada.setFechaFinalizacion(dia(11, 28));
+        archivada.setObservacion("Sin respuesta a la observación dentro del plazo");
+        d.solicitudes().stream().filter(s -> s.getId() == 3).findFirst().orElseThrow().setObservacion("Falta el plano");
+
+        List<SolicitudTramite> todas = new ArrayList<>(d.solicitudes());
+        todas.add(desistida);
+        todas.add(archivada);
+        Map<Long, List<InformeTramite>> informes = new HashMap<>(d.informes());
+        InformeTramite revisado = informes.get(1L).get(1);
+        revisado.setRevisadoPorId(2);
+        revisado.setResumen("Zona comercial: permitido");
+        Map<Long, List<EventoSolicitud>> cierres = Map.of(
+                3L, List.of(eventoDe(3L, "RECHAZO", "FUNCIONARIO", "Mesa Demo (mesa)")),
+                4L, List.of(eventoDe(4L, "DESISTIMIENTO", "CIUDADANO", "Juan Pérez (C.I. 123)")),
+                5L, List.of(eventoDe(5L, "DESISTIMIENTO", "FUNCIONARIO", "Técnica Demo (tecnico)")));
+        return CalculoMetricas.decisiones(todas, informes, cierres,
+                Map.of(1, "Técnica Demo (tecnico)", 2, "Jefe Demo (jefe)"), DESDE, HASTA);
+    }
+
+    @Test
+    void cadaDecisionDiceQuienPropusoQuienDecidioYPorQue() {
+        var lista = decisionesDeEjemplo();
+        assertEquals(4, lista.size(), "la abierta no es una decisión");
+        var aprobada = lista.stream().filter(x -> x.numero().endsWith("1")).findFirst().orElseThrow();
+        assertEquals(CalculoMetricas.APROBADO, aprobada.resultado());
+        assertEquals("Técnica Demo (tecnico)", aprobada.propuso());
+        assertEquals("Jefe Demo (jefe)", aprobada.decidio());
+        assertEquals("Zona comercial: permitido", aprobada.motivo());
+
+        var noAdmitida = lista.stream().filter(x -> x.numero().endsWith("3")).findFirst().orElseThrow();
+        assertEquals(CalculoMetricas.NO_ADMITIDO, noAdmitida.resultado());
+        assertEquals("Mesa Demo (mesa)", noAdmitida.decidio());
+        assertEquals("Falta el plano", noAdmitida.motivo());
+
+        assertEquals(LocalDate.of(2026, 11, 28), lista.get(0).fecha().toLocalDate(), "las más recientes primero");
+    }
+
+    @Test
+    void elContribuyenteNoApareceConSuNombre() {
+        var desistida = decisionesDeEjemplo().stream().filter(x -> x.numero().endsWith("4")).findFirst().orElseThrow();
+        assertEquals(CalculoMetricas.DESISTIDO, desistida.resultado());
+        assertEquals("El contribuyente", desistida.decidio());
+        assertTrue(desistida.delContribuyente());
+        var archivada = decisionesDeEjemplo().stream().filter(x -> x.numero().endsWith("5")).findFirst().orElseThrow();
+        assertEquals(CalculoMetricas.ARCHIVADO, archivada.resultado());
+        assertEquals("Técnica Demo (tecnico)", archivada.decidio());
+    }
+
+    @Test
+    void resumenPorPersonaSinElContribuyenteYConTasas() {
+        var r = CalculoMetricas.porPersona(decisionesDeEjemplo());
+        assertEquals(List.of("Jefe Demo (jefe)", "Mesa Demo (mesa)", "Técnica Demo (tecnico)"),
+                r.filas().stream().map(CalculoMetricas.FilaPersona::persona).toList(), "orden alfabético, sin el contribuyente");
+        assertEquals(33, r.porcentajeNegativoArea(), "1 negativa (no admitida) de 3 decisiones de funcionarios");
+        assertTrue(r.filas().stream().noneMatch(CalculoMetricas.FilaPersona::atipico), "con pocos casos no se marca a nadie");
+    }
+
+    @Test
+    void atipicoSoloConCasosSuficientesYMuyPorEncimaDelArea() {
+        List<CalculoMetricas.Decision> lista = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            lista.add(decision("Ana (ana)", CalculoMetricas.APROBADO));
+        }
+        for (int i = 0; i < 6; i++) {
+            lista.add(decision("Beto (beto)", i < 4 ? CalculoMetricas.DENEGADO : CalculoMetricas.APROBADO));
+        }
+        lista.add(decision("Caro (caro)", CalculoMetricas.DENEGADO));
+        var r = CalculoMetricas.porPersona(lista);
+        var beto = r.filas().stream().filter(f -> f.persona().startsWith("Beto")).findFirst().orElseThrow();
+        var caro = r.filas().stream().filter(f -> f.persona().startsWith("Caro")).findFirst().orElseThrow();
+        assertEquals(19, r.porcentajeNegativoArea(), "5 de 27");
+        assertTrue(beto.atipico(), "4 de 6 (67 %) contra 19 % del área");
+        assertFalse(caro.atipico(), "100 %, pero una sola decisión no alcanza para comparar");
+    }
+
+    private static CalculoMetricas.Decision decision(String quien, String resultado) {
+        return new CalculoMetricas.Decision(1L, "SOL", "Uso de suelo", dia(11, 10), resultado, "-", quien, "motivo", false);
+    }
+
+    private static EventoSolicitud eventoDe(Long solicitud, String tipo, String actorTipo, String actor) {
+        EventoSolicitud e = evento(solicitud, tipo, dia(11, 20));
+        e.setActorTipo(actorTipo);
+        e.setActor(actor);
+        return e;
+    }
+
     private static EventoSolicitud evento(Long solicitud, String tipo, LocalDateTime fecha) {
         EventoSolicitud e = new EventoSolicitud();
         e.setSolicitudId(solicitud);

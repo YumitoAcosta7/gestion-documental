@@ -105,6 +105,23 @@ class PortalSeguridadTest {
     }
 
     @Test
+    void elAuditorVeElTableroPeroNoTramita() throws Exception {
+        when(politicaAcceso.autoridades(any())).thenReturn(List.of(new SimpleGrantedAuthority(Accion.VER_DECISIONES.autoridad())));
+        when(metricasTramitesService.tablero(any(), any(), any(), any())).thenReturn(new MetricasTramitesService.Tablero(
+                java.time.LocalDate.now(), java.time.LocalDate.now(), new CalculoMetricas.Resumen(0, 0, 0, 0, 0, 0, 0, null, null, 0),
+                List.of(), List.of(), List.of(), 0, List.of(), MetricasTramitesService.Filtro.TODOS, List.of(), List.of()));
+        assertEquals(200, hacer(get("/tramites/metricas").with(user("auditora"))).getResponse().getStatus());
+        assertEquals(403, hacer(get("/tramites").with(user("auditora"))).getResponse().getStatus());
+        assertEquals(403, hacer(post("/tramites/1/aprobar").with(user("auditora")).with(csrf())).getResponse().getStatus());
+    }
+
+    @Test
+    void sinPermisosNoSeExportanDecisiones() throws Exception {
+        when(politicaAcceso.autoridades(any())).thenReturn(List.of());
+        assertEquals(403, hacer(get("/tramites/metricas/decisiones.csv").with(user("consulta"))).getResponse().getStatus());
+    }
+
+    @Test
     void laBandejaInternaExigeRegistrarActuacion() throws Exception {
         assertEquals(200, hacer(get("/tramites").with(user("tecnico"))).getResponse().getStatus());
         when(politicaAcceso.autoridades(any())).thenReturn(List.of());

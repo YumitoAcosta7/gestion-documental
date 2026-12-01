@@ -255,6 +255,111 @@ public final class CalculoMetricas {
         return filas;
     }
 
+    // ── Decisiones del período ──────────────────────────────────────────────────────
+
+    // Una decisión que cerró un trámite: quién la propuso, quién la tomó y por qué. Sin datos del contribuyente.
+    public record Decision(Long solicitudId, String numero, String tipo, LocalDateTime fecha, String resultado,
+                           String propuso, String decidio, String motivo, boolean delContribuyente) {}
+
+    public static final String APROBADO = "Aprobado";
+    public static final String DENEGADO = "Denegado";
+    public static final String NO_ADMITIDO = "No admitido";
+    public static final String DESISTIDO = "Desistido";
+    public static final String ARCHIVADO = "Archivado sin respuesta";
+
+    // cierres: los eventos RECHAZO y DESISTIMIENTO de cada solicitud; usuarios: id → "Nombre (usuario)"
+    public static List<Decision> decisiones(List<SolicitudTramite> solicitudes, Map<Long, List<InformeTramite>> informes,
+                                            Map<Long, List<EventoSolicitud>> cierres, Map<Integer, String> usuarios,
+                                            LocalDate desde, LocalDate hasta) {
+        List<Decision> lista = new ArrayList<>();
+        for (SolicitudTramite s : solicitudes) {
+            if (!enPeriodo(s.getFechaFinalizacion(), desde, hasta)) {
+                continue;
+            }
+            String tipo = s.getTipoTramite().getNombre();
+            List<EventoSolicitud> eventos = cierres.getOrDefault(s.getId(), List.of());
+            switch (s.getEstado()) {
+                case FINALIZADA -> {
+                    // La decisión final es el informe del último paso que se aprobó
+                    InformeTramite i = informes.getOrDefault(s.getId(), List.of()).stream()
+                            .filter(x -> InformeTramite.APROBADO.equals(x.getEstado()) && x.getFechaRevision() != null)
+                            .max(Comparator.comparing(InformeTramite::getFechaRevision)).orElse(null);
+                    lista.add(new Decision(s.getId(), s.getNumero(), tipo, s.getFechaFinalizacion(),
+                            s.getResultado() == ResultadoTramite.APROBADO ? APROBADO : DENEGADO,
+                            i != null ? usuarios.getOrDefault(i.getCargadoPorId(), "-") : "-",
+                            i != null && i.getRevisadoPorId() != null ? usuarios.getOrDefault(i.getRevisadoPorId(), "-") : "-",
+                            i != null ? i.getResumen() : "-", false));
+                }
+                case RECHAZADA -> {
+                    EventoSolicitud e = ultimo(eventos, "RECHAZO");
+                    lista.add(new Decision(s.getId(), s.getNumero(), tipo, s.getFechaFinalizacion(), NO_ADMITIDO, "-",
+                            e != null ? e.getActor() : "-", s.getObservacion(), false));
+                }
+                case DESISTIDA -> {
+                    EventoSolicitud e = ultimo(eventos, "DESISTIMIENTO");
+                    boolean contribuyente = e == null || EventoSolicitud.CIUDADANO.equals(e.getActorTipo());
+                    // Del contribuyente no se muestra el nombre: el tablero no lleva datos personales
+                    lista.add(new Decision(s.getId(), s.getNumero(), tipo, s.getFechaFinalizacion(),
+                            contribuyente ? DESISTIDO : ARCHIVADO, "-", contribuyente ? "El contribuyente" : e.getActor(),
+                            s.getObservacion(), contribuyente));
+                }
+                default -> { }
+            }
+        }
+        lista.sort(Comparator.comparing(Decision::fecha).reversed());
+        return lista;
+    }
+
+    private static EventoSolicitud ultimo(List<EventoSolicitud> eventos, String tipo) {
+        EventoSolicitud ultimo = null;
+        for (EventoSolicitud e : eventos) {
+            if (tipo.equals(e.getTipoEvento())) {
+                ultimo = e;
+            }
+        }
+        return ultimo;
+    }
+
+    // Resumen por funcionario (dato sensible, solo AUDITOR). Sin ranking: orden alfabético. Una persona es atípica
+    // cuando decidió al menos MINIMO_PARA_COMPARAR casos y su proporción de respuestas negativas (denegados y no
+    // admitidos) supera al doble de la del área y por al menos 20 puntos. Atípico = revisar casos, no sancionar.
+    public record FilaPersona(String persona, int decisiones, int aprobados, int denegados, int noAdmitidos, int archivados,
+                              int porcentajeNegativo, boolean atipico) {}
+
+    public record ResumenPersonas(List<FilaPersona> filas, int porcentajeNegativoArea) {}
+
+    public static final int MINIMO_PARA_COMPARAR = 5;
+
+    public static ResumenPersonas porPersona(List<Decision> decisiones) {
+        Map<String, int[]> cuentas = new TreeMap<>();
+        int total = 0, negativas = 0;
+        for (Decision d : decisiones) {
+            if (d.delContribuyente() || d.decidio() == null || "-".equals(d.decidio())) {
+                continue;
+            }
+            int[] c = cuentas.computeIfAbsent(d.decidio(), k -> new int[4]);
+            switch (d.resultado()) {
+                case APROBADO -> c[0]++;
+                case DENEGADO -> c[1]++;
+                case NO_ADMITIDO -> c[2]++;
+                default -> c[3]++;
+            }
+            total++;
+            if (DENEGADO.equals(d.resultado()) || NO_ADMITIDO.equals(d.resultado())) {
+                negativas++;
+            }
+        }
+        int area = total == 0 ? 0 : (int) Math.round(100.0 * negativas / total);
+        List<FilaPersona> filas = new ArrayList<>();
+        cuentas.forEach((persona, c) -> {
+            int n = c[0] + c[1] + c[2] + c[3];
+            int pct = n == 0 ? 0 : (int) Math.round(100.0 * (c[1] + c[2]) / n);
+            boolean atipico = n >= MINIMO_PARA_COMPARAR && pct >= 2 * area && pct >= area + 20;
+            filas.add(new FilaPersona(persona, n, c[0], c[1], c[2], c[3], pct, atipico));
+        });
+        return new ResumenPersonas(filas, area);
+    }
+
     // ── Estimación de la culminación ────────────────────────────────────────────────
 
     // segunPlazos: lo planificado. segunTiemposReales: con la mediana real de cada paso, cuando hay al menos

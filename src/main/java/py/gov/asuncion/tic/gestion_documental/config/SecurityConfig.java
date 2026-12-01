@@ -112,6 +112,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/documentos/actuaciones/**", "/documentos/devolver", "/documentos/propio", "/documentos/corregir-ingreso", "/documentos/anular")
                     .hasAuthority(Accion.REGISTRAR_ACTUACION.autoridad())
                 // Solicitudes del portal: el ámbito y el rol por dependencia los controla TramiteInternoService
+                // El tablero también lo ve el auditor de trámites, que no tramita
+                .requestMatchers("/tramites/metricas", "/tramites/metricas/**")
+                    .hasAnyAuthority(Accion.REGISTRAR_ACTUACION.autoridad(), Accion.VER_DECISIONES.autoridad())
                 .requestMatchers("/tramites", "/tramites/**").hasAuthority(Accion.REGISTRAR_ACTUACION.autoridad())
                 .anyRequest().authenticated()
             )

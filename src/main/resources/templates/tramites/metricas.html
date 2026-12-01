@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -31,8 +31,9 @@
             <input type="date" id="hasta" name="hasta" class="form-control form-control-sm" th:value="${t.hasta}">
         </div>
         <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Ver</button></div>
-        <div class="col-auto ms-auto"><a th:href="@{/tramites}" class="btn btn-outline-primary btn-sm"><i class="bi bi-inbox" aria-hidden="true"></i> Bandeja</a></div>
+        <div class="col-auto ms-auto" sec:authorize="hasAuthority('PERMISO_REGISTRAR_ACTUACION')"><a th:href="@{/tramites}" class="btn btn-outline-primary btn-sm"><i class="bi bi-inbox" aria-hidden="true"></i> Bandeja</a></div>
     </form>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
 
     <!-- Resumen -->
     <div class="row g-2 mb-3">
@@ -122,6 +123,92 @@
             </tbody>
         </table>
         <p class="small text-muted mt-2 mb-0">Tiempo de la oficina: desde que el paso empieza hasta que se aprueba su informe, sin los días en que se esperó al contribuyente. En rojo, la mediana por encima del plazo o menos del 80 % dentro del plazo.</p>
+    </section>
+
+    <!-- Decisiones del período: quién propuso, quién decidió y por qué. Sin datos del contribuyente -->
+    <section class="bg-white border rounded-3 p-3 mb-3" id="decisiones">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <h2 class="h6 fw-semibold mb-2">Decisiones del período</h2>
+            <a sec:authorize="hasAuthority('PERMISO_VER_DECISIONES')" class="btn btn-outline-primary btn-sm"
+               th:href="@{/tramites/metricas/decisiones.csv(desde=${t.desde},hasta=${t.hasta},resultado=${t.filtro.resultado},persona=${t.filtro.persona},tipo=${t.filtro.tipo})}">
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar (queda registrado)</a>
+        </div>
+        <form th:action="@{/tramites/metricas}" method="get" class="row g-2 align-items-end small mb-2">
+            <input type="hidden" name="desde" th:value="${t.desde}">
+            <input type="hidden" name="hasta" th:value="${t.hasta}">
+            <div class="col-auto">
+                <label class="form-label mb-0" for="resultado">Resultado</label>
+                <select id="resultado" name="resultado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option th:each="x : ${resultadosDecision}" th:value="${x}" th:text="${x}" th:selected="${x == t.filtro.resultado}"></option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" for="persona">Funcionario</label>
+                <select id="persona" name="persona" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option th:each="x : ${t.personas}" th:value="${x}" th:text="${x}" th:selected="${x == t.filtro.persona}"></option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0" for="tipo">Trámite</label>
+                <select id="tipo" name="tipo" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option th:each="x : ${t.nombresTipos}" th:value="${x}" th:text="${x}" th:selected="${x == t.filtro.tipo}"></option>
+                </select>
+            </div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Filtrar</button></div>
+        </form>
+        <p th:if="${#lists.isEmpty(t.decisiones)}" class="small text-muted mb-0">No hay decisiones con esos filtros en el período.</p>
+        <div class="table-responsive" th:unless="${#lists.isEmpty(t.decisiones)}">
+            <table class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Solicitud</th><th>Trámite</th><th>Resultado</th><th>Propuso</th><th>Decidió</th><th>Motivo</th></tr></thead>
+                <tbody>
+                <tr th:each="x : ${t.decisiones}">
+                    <td class="text-nowrap" th:text="${#temporals.format(x.fecha, 'dd/MM/yyyy')}"></td>
+                    <td><a sec:authorize="hasAuthority('PERMISO_REGISTRAR_ACTUACION')" th:href="@{/tramites/{id}(id=${x.solicitudId})}" th:text="${x.numero}"></a>
+                        <span sec:authorize="!hasAuthority('PERMISO_REGISTRAR_ACTUACION')" th:text="${x.numero}"></span></td>
+                    <td th:text="${x.tipo}"></td>
+                    <td><span class="fw-semibold" th:classappend="${x.resultado == 'Denegado' or x.resultado == 'No admitido'} ? 'vencida'" th:text="${x.resultado}"></span></td>
+                    <td th:text="${x.propuso}"></td>
+                    <td th:text="${x.decidio}"></td>
+                    <td th:text="${x.motivo}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Propuso: quien cargó el informe. Decidió: quien lo aprobó, quien no admitió la solicitud en la mesa o quien la archivó. No se muestran datos del contribuyente.</p>
+    </section>
+
+    <!-- Resumen por funcionario: dato sensible, solo con el rol de auditor de trámites -->
+    <section sec:authorize="hasAuthority('PERMISO_VER_DECISIONES')" class="bg-white border border-warning rounded-3 p-3 mb-3" id="porFuncionario">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <h2 class="h6 fw-semibold mb-1">Decisiones por funcionario</h2>
+            <a th:unless="${personas}" class="btn btn-outline-secondary btn-sm"
+               th:href="@{/tramites/metricas(desde=${t.desde},hasta=${t.hasta},porFuncionario=true)} + '#porFuncionario'">Ver el resumen (queda registrado)</a>
+        </div>
+        <p class="small text-muted">Dato sensible: cada consulta y exportación queda en la auditoría del sistema. Sirve para revisar casos atípicos, no para sancionar: un número alto puede deberse a que la persona recibe los casos más difíciles.</p>
+        <th:block th:if="${personas}">
+            <p class="small mb-2">En el área, el <strong th:text="${personas.porcentajeNegativoArea} + ' %'"></strong> de las decisiones fueron negativas (denegados y no admitidos).</p>
+            <p th:if="${#lists.isEmpty(personas.filas)}" class="small text-muted mb-0">No hay decisiones de funcionarios en el período.</p>
+            <table th:unless="${#lists.isEmpty(personas.filas)}" class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Funcionario</th><th class="text-end">Decisiones</th><th class="text-end">Aprobó</th><th class="text-end">Denegó</th>
+                    <th class="text-end">No admitió</th><th class="text-end">Archivó</th><th class="text-end">Negativas</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${personas.filas}">
+                    <td><a th:href="@{/tramites/metricas(desde=${t.desde},hasta=${t.hasta},persona=${p.persona})} + '#decisiones'" th:text="${p.persona}"></a></td>
+                    <td class="text-end" th:text="${p.decisiones}"></td>
+                    <td class="text-end" th:text="${p.aprobados}"></td>
+                    <td class="text-end" th:text="${p.denegados}"></td>
+                    <td class="text-end" th:text="${p.noAdmitidos}"></td>
+                    <td class="text-end" th:text="${p.archivados}"></td>
+                    <td class="text-end" th:text="${p.denegados + p.noAdmitidos} + ' de ' + ${p.decisiones} + ' (' + ${p.porcentajeNegativo} + ' %)'"></td>
+                    <td><span th:if="${p.atipico}" class="badge bg-warning text-dark">Atípico: revisar casos</span></td>
+                </tr>
+                </tbody>
+            </table>
+            <p class="small text-muted mt-2 mb-0" th:text="'Atípico: al menos ' + ${T(py.gov.asuncion.tic.gestion_documental.tramite.CalculoMetricas).MINIMO_PARA_COMPARAR} + ' decisiones y una proporción negativa del doble de la del área y 20 puntos por encima. Orden alfabético, sin ranking.'"></p>
+        </th:block>
     </section>
 </div>
 </body>
