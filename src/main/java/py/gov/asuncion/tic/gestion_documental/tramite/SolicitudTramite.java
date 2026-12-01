@@ -72,6 +72,13 @@ public class SolicitudTramite {
     @Column(columnDefinition = "TEXT")
     private String observacion;
 
+    // PORTAL o PRESENCIAL (cargada en la mesa por un funcionario, V32)
+    @Column(nullable = false, length = 20)
+    private String origen = "PORTAL";
+
+    @Column(name = "registrada_por_id")
+    private Integer registradaPorId;
+
     // Dos funcionarios no pueden resolver la misma solicitud a la vez
     @Version
     @Column(nullable = false)

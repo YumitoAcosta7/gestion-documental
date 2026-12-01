@@ -9,9 +9,11 @@ import py.gov.asuncion.tic.gestion_documental.service.AuditoriaService;
 public class BitacoraSolicitud {
 
     private final EventoSolicitudRepository repositorio;
+    private final AvisosService avisos;
 
-    public BitacoraSolicitud(EventoSolicitudRepository repositorio) {
+    public BitacoraSolicitud(EventoSolicitudRepository repositorio, AvisosService avisos) {
         this.repositorio = repositorio;
+        this.avisos = avisos;
     }
 
     public void ciudadano(SolicitudTramite s, String tipo, EstadoSolicitud anterior, String detalle) {
@@ -20,14 +22,21 @@ public class BitacoraSolicitud {
                 c.getNombreCompleto() + " (C.I. " + c.getDocumentoIdentidad() + ")", null);
     }
 
+    // Lo que hace la Municipalidad y el contribuyente puede ver, se le avisa (AvisosService)
     public void funcionario(SolicitudTramite s, String tipo, EstadoSolicitud anterior, String detalle, boolean visible,
                             Usuario usuario, String dependencia) {
         guardar(s, tipo, anterior, detalle, visible, EventoSolicitud.FUNCIONARIO,
                 usuario.getNombreCompleto() + " (" + usuario.getUsername() + ")", dependencia);
+        if (visible) {
+            avisos.avisar(s, tipo, detalle);
+        }
     }
 
     public void sistema(SolicitudTramite s, String tipo, EstadoSolicitud anterior, String detalle, boolean visible) {
         guardar(s, tipo, anterior, detalle, visible, EventoSolicitud.SISTEMA, "Sistema", null);
+        if (visible) {
+            avisos.avisar(s, tipo, detalle);
+        }
     }
 
     private void guardar(SolicitudTramite s, String tipo, EstadoSolicitud anterior, String detalle, boolean visible,

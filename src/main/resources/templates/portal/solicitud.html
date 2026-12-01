@@ -96,7 +96,7 @@
                 <ol class="linea-tiempo">
                     <li th:each="e : ${d.eventos}">
                         <div class="fecha" th:text="${#temporals.format(e.fechaHora, 'dd/MM/yyyy HH:mm')} + ' · ' + ${e.actorTipo == 'CIUDADANO' ? 'Usted' : (e.dependencia != null ? e.dependencia : 'Municipalidad')}"></div>
-                        <div class="small" th:text="${e.detalle}"></div>
+                        <div class="small text-break" th:text="${e.detalle}"></div>
                     </li>
                 </ol>
             </section>

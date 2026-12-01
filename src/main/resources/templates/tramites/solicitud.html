@@ -19,7 +19,8 @@
                 <span th:text="${s.numero}"></span>
                 <th:block th:if="${s.numeroExpediente}"> · Expediente <span th:text="${s.numeroExpediente}"></span></th:block>
             </h1>
-            <div class="cabecera-detalle" th:text="${s.tipoTramite.nombre}"></div>
+            <div class="cabecera-detalle"><span th:text="${s.tipoTramite.nombre}"></span>
+                <span th:if="${s.origen == 'PRESENCIAL'}" class="badge bg-light text-dark border ms-1"><i class="bi bi-person-badge" aria-hidden="true"></i> Ingresó por ventanilla</span></div>
         </div>
         <div class="text-end">
             <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}">Estado</span>
@@ -128,6 +129,53 @@
                 </form>
             </section>
 
+            <!-- Consultas a otras oficinas -->
+            <section id="consultas" class="bg-white border rounded-3 p-3 mb-3" th:if="${a.consultar or !#lists.isEmpty(d.consultas)}">
+                <h2 class="h6 fw-semibold">Consultas a otras oficinas</h2>
+                <div th:if="${d.hayConsultaPendiente()}" class="alert alert-warning small py-2">Hay una consulta sin responder: el informe del paso no se puede aprobar hasta tener la respuesta.</div>
+                <div th:each="c : ${d.consultas}" class="border rounded-3 p-2 mb-2 small">
+                    <div class="d-flex justify-content-between flex-wrap gap-2">
+                        <span><strong th:text="${d.dependencias.get(c.dependenciaOrigenId)}"></strong> consultó a
+                            <strong th:text="${d.dependencias.get(c.dependenciaDestinoId)}"></strong>
+                            el <span th:text="${#temporals.format(c.fechaSolicitud, 'dd/MM/yyyy HH:mm')}"></span></span>
+                        <span class="badge" th:classappend="${c.estado == 'PENDIENTE'} ? 'bg-warning text-dark' : (${c.estado == 'RESPONDIDA'} ? 'bg-success' : 'bg-secondary')"
+                              th:text="${c.estado == 'PENDIENTE'} ? 'Esperando respuesta' : (${c.estado == 'RESPONDIDA'} ? 'Respondida' : 'Retirada')"></span>
+                    </div>
+                    <div class="mt-1" th:text="${c.pregunta}"></div>
+                    <div th:if="${c.respuesta}" class="mt-2 ps-2 border-start border-3">
+                        <span class="text-muted">Respuesta de <span th:text="${d.usuarios.get(c.respondidaPorId)}"></span>:</span>
+                        <span th:text="${c.respuesta}"></span>
+                        <a th:if="${c.rutaAlmacenamiento}" th:href="@{/tramites/{id}/consultas/{c}/respuesta(id=${s.id},c=${c.id})}" target="_blank" rel="noopener">Ver PDF</a>
+                    </div>
+                    <form th:if="${d.consultasPorResponder.contains(c.id)}" th:action="@{/tramites/{id}/consultas/{c}/responder(id=${s.id},c=${c.id})}"
+                          method="post" enctype="multipart/form-data" class="mt-2">
+                        <label class="form-label mb-0" th:for="'resp_' + ${c.id}">Respuesta de su oficina</label>
+                        <textarea th:id="'resp_' + ${c.id}" name="respuesta" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required></textarea>
+                        <input type="file" name="archivo" accept="application/pdf,.pdf" class="form-control form-control-sm mb-2" aria-label="Informe en PDF (opcional)">
+                        <button type="submit" class="btn btn-primary btn-sm">Responder</button>
+                    </form>
+                    <form th:if="${a.consultar and c.estado == 'PENDIENTE'}" th:action="@{/tramites/{id}/consultas/{c}/retirar(id=${s.id},c=${c.id})}" method="post" class="mt-2">
+                        <button type="submit" class="btn btn-link btn-sm p-0">Retirar la consulta</button>
+                    </form>
+                </div>
+                <details th:if="${a.consultar}" class="small">
+                    <summary class="fw-semibold">Consultar a otra oficina</summary>
+                    <p class="text-muted mt-2 mb-2">Pide la opinión de otra dependencia sin cambiar el recorrido. El expediente sigue en su oficina y la consulta queda en la bitácora.</p>
+                    <form th:action="@{/tramites/{id}/consultas(id=${s.id})}" method="post">
+                        <label class="form-label mb-0" for="destinoId">Oficina</label>
+                        <select id="destinoId" name="destinoId" class="form-select form-select-sm mb-2" required>
+                            <option value="" selected disabled>Seleccione…</option>
+                            <optgroup th:each="g : ${dependenciasAgrupadas}" th:label="${g.etiqueta}">
+                                <option th:each="op : ${g.opciones}" th:value="${op.id}" th:text="${op.texto}"></option>
+                            </optgroup>
+                        </select>
+                        <label class="form-label mb-0" for="pregunta">Qué necesita saber</label>
+                        <textarea id="pregunta" name="pregunta" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-send" aria-hidden="true"></i> Enviar consulta</button>
+                    </form>
+                </details>
+            </section>
+
             <div th:if="${s.estado.name() == 'OBSERVADA'}" class="alert alert-warning small">
                 <strong>Observación enviada:</strong> <span th:text="${s.observacion}"></span>
             </div>
@@ -204,7 +252,7 @@
                             <span th:text="${e.actor}"></span><span th:if="${e.dependencia}" th:text="' · ' + ${e.dependencia}"></span>
                             <span th:unless="${e.visibleCiudadano}" class="badge bg-light text-dark border">interno</span>
                         </div>
-                        <div class="small" th:text="${e.detalle}"></div>
+                        <div class="small text-break" th:text="${e.detalle}"></div>
                     </li>
                 </ol>
             </section>

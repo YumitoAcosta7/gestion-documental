@@ -122,6 +122,105 @@ public class PortalService {
             throw new IllegalStateException("Alcanzó el máximo de " + configuracion.getMaxSolicitudesDia() + " solicitudes por día. Vuelva a intentar mañana.");
         }
 
+        SolicitudTramite s = crearSolicitud(tipo, ciudadano, valores, archivos,
+                tipo.tieneTasa() ? EstadoSolicitud.PENDIENTE_PAGO : EstadoSolicitud.PRESENTADA, "PORTAL", null);
+
+        if (s.getEstado() == EstadoSolicitud.PRESENTADA) {
+            marcarPresentada(s);
+            bitacora.ciudadano(s, "PRESENTACION", null, "Solicitud presentada con declaración jurada. Huella: " + s.getHuellaPresentacion());
+        } else {
+            bitacora.ciudadano(s, "PRESENTACION", null, "Solicitud cargada con declaración jurada; falta pagar la tasa ("
+                    + guaranies(tipo.getTasaGuaranies()) + "). Huella: " + s.getHuellaPresentacion());
+        }
+        return s;
+    }
+
+    // ── Datos de contacto del contribuyente ─────────────────────────────────────────
+
+    @Transactional(readOnly = true)
+    public Ciudadano persona(CiudadanoSesion sesion) {
+        return ciudadanos.findById(sesion.id()).orElseThrow(() -> new AccessDeniedException("Sesión inválida"));
+    }
+
+    @Transactional
+    public void actualizarContacto(CiudadanoSesion sesion, String correo, String telefono) {
+        Ciudadano c = persona(sesion);
+        String mail = limpiar(correo);
+        if (!mail.isEmpty() && !mail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new IllegalArgumentException("El correo no tiene un formato válido.");
+        }
+        String tel = limpiar(telefono);
+        if (!tel.isEmpty() && !tel.matches("^[0-9+()\\s-]{6,40}$")) {
+            throw new IllegalArgumentException("El teléfono solo admite números, espacios, +, guiones y paréntesis.");
+        }
+        c.setCorreo(mail.isEmpty() ? null : texto(mail, 150, "Correo"));
+        c.setTelefono(tel.isEmpty() ? null : tel);
+    }
+
+    // ── Ingreso en ventanilla ───────────────────────────────────────────────────────
+
+    public record Persona(String documento, String nombres, String apellidos, String correo, String telefono) {}
+
+    // Un funcionario de la oficina receptora carga la solicitud de quien se presenta en persona. Si el trámite tiene
+    // tasa, se pagó en la caja: el recibo queda como referencia del pago. La persona después puede seguirla en el portal.
+    @Transactional
+    public SolicitudTramite presentarEnVentanilla(py.gov.asuncion.tic.gestion_documental.domain.Usuario funcionario, String familia,
+                                                  Persona persona, Map<String, String> valores, Map<Integer, MultipartFile> archivos,
+                                                  String reciboCaja) {
+        TipoTramite tipo = tipoPublicado(familia);
+        if (!solicitudes.dependenciasConRol(funcionario.getId(), TramiteInternoService.ROLES_TRAMITE).contains(tipo.getDependenciaRecepcionId())) {
+            throw new AccessDeniedException("Este trámite lo recibe otra oficina: lo carga quien atiende esa mesa.");
+        }
+        String recibo = limpiar(reciboCaja);
+        if (tipo.tieneTasa() && recibo.isEmpty()) {
+            throw new IllegalArgumentException("Este trámite tiene una tasa de " + guaranies(tipo.getTasaGuaranies())
+                    + ": indique el número de recibo de la caja.");
+        }
+        String doc = normalizarDocumento(persona.documento());
+        Ciudadano c = ciudadanos.findByDocumentoIdentidad(doc).orElseGet(() -> {
+            Ciudadano nuevo = new Ciudadano();
+            nuevo.setDocumentoIdentidad(doc);
+            nuevo.setProveedorIdentidad("PRESENCIAL");
+            nuevo.setNivelVerificacion("CEDULA_EN_VENTANILLA");
+            nuevo.setNombres(texto(persona.nombres(), 150, "Nombres"));
+            nuevo.setApellidos(texto(persona.apellidos(), 150, "Apellidos"));
+            return nuevo;
+        });
+        // Si ya existe (por ejemplo, verificada con la identidad electrónica), su nombre no se toca
+        if (persona.correo() != null && !persona.correo().isBlank()) {
+            c.setCorreo(texto(persona.correo(), 150, "Correo"));
+        }
+        if (persona.telefono() != null && !persona.telefono().isBlank()) {
+            c.setTelefono(texto(persona.telefono(), 40, "Teléfono"));
+        }
+        c = ciudadanos.save(c);
+
+        SolicitudTramite s = crearSolicitud(tipo, c, valores, archivos, EstadoSolicitud.PRESENTADA, "PRESENCIAL", funcionario.getId());
+        if (tipo.tieneTasa()) {
+            PagoSolicitud pago = new PagoSolicitud();
+            pago.setSolicitudId(s.getId());
+            pago.setMontoGuaranies(tipo.getTasaGuaranies());
+            pago.setProveedor("CAJA");
+            pago.setReferencia("CAJA-" + recibo);
+            pago.setEstado(PagoSolicitud.PAGADO);
+            pago.setFechaConfirmacion(LocalDateTime.now());
+            pago.setRegistradoPorId(funcionario.getId());
+            if (pagos.findByReferencia(pago.getReferencia()).isPresent()) {
+                throw new IllegalArgumentException("El recibo " + recibo + " ya se usó en otra solicitud.");
+            }
+            pagos.save(pago);
+        }
+        marcarPresentada(s);
+        bitacora.funcionario(s, "PRESENTACION_VENTANILLA", null, "Solicitud presentada en ventanilla con declaración jurada firmada"
+                + (tipo.tieneTasa() ? "; tasa pagada en caja (recibo " + recibo + ")" : "") + ". Huella: " + s.getHuellaPresentacion(),
+                true, funcionario, null);
+        return s;
+    }
+
+    // Común al portal y a la ventanilla: valida y guarda datos y documentos, y calcula la huella de lo presentado
+    private SolicitudTramite crearSolicitud(TipoTramite tipo, Ciudadano ciudadano, Map<String, String> valores,
+                                            Map<Integer, MultipartFile> archivos, EstadoSolicitud estado, String origen,
+                                            Integer registradaPorId) {
         // Datos del formulario: solo los del catálogo, obligatorios completos y dentro del largo
         List<CampoTramite> listaCampos = campos.findByTipoTramiteIdOrderByOrdenAsc(tipo.getId());
         Map<String, String> aceptados = new LinkedHashMap<>();
@@ -154,7 +253,9 @@ public class PortalService {
         s.setTipoTramite(tipo);
         s.setCiudadano(ciudadano);
         s.setDeclaracionJurada(true);
-        s.setEstado(tipo.tieneTasa() ? EstadoSolicitud.PENDIENTE_PAGO : EstadoSolicitud.PRESENTADA);
+        s.setEstado(estado);
+        s.setOrigen(origen);
+        s.setRegistradaPorId(registradaPorId);
         s.setHuellaPresentacion("-"); // se calcula con los adjuntos guardados
         s = solicitudes.save(s);
 
@@ -181,15 +282,23 @@ public class PortalService {
         }
         // Huella de lo presentado: datos y archivos tal como llegaron. Queda en la bitácora y en el comprobante.
         s.setHuellaPresentacion(AlmacenTramites.sha256(contenido.toString().getBytes(StandardCharsets.UTF_8)));
-
-        if (s.getEstado() == EstadoSolicitud.PRESENTADA) {
-            marcarPresentada(s);
-            bitacora.ciudadano(s, "PRESENTACION", null, "Solicitud presentada con declaración jurada. Huella: " + s.getHuellaPresentacion());
-        } else {
-            bitacora.ciudadano(s, "PRESENTACION", null, "Solicitud cargada con declaración jurada; falta pagar la tasa ("
-                    + guaranies(tipo.getTasaGuaranies()) + "). Huella: " + s.getHuellaPresentacion());
-        }
         return s;
+    }
+
+    // Para el formulario de ventanilla: los trámites publicados que recibe alguna oficina del funcionario
+    @Transactional(readOnly = true)
+    public List<TipoTramite> tramitesDeVentanilla(py.gov.asuncion.tic.gestion_documental.domain.Usuario funcionario) {
+        List<Integer> deps = solicitudes.dependenciasConRol(funcionario.getId(), TramiteInternoService.ROLES_TRAMITE);
+        return catalogo().stream().filter(t -> deps.contains(t.getDependenciaRecepcionId())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Formulario formularioVentanilla(py.gov.asuncion.tic.gestion_documental.domain.Usuario funcionario, String familia) {
+        Formulario f = formulario(familia);
+        if (!solicitudes.dependenciasConRol(funcionario.getId(), TramiteInternoService.ROLES_TRAMITE).contains(f.tipo().getDependenciaRecepcionId())) {
+            throw new AccessDeniedException("Este trámite lo recibe otra oficina.");
+        }
+        return f;
     }
 
     // ── Pago ────────────────────────────────────────────────────────────────────────
@@ -417,7 +526,7 @@ public class PortalService {
     // ── Auxiliares ──────────────────────────────────────────────────────────────────
 
     private TipoTramite tipoPublicado(String codigo) {
-        TipoTramite tipo = tipos.findByCodigo(codigo).orElseThrow(() -> new NoSuchElementException("Trámite inexistente"));
+        TipoTramite tipo = tipos.findByFamiliaAndEstado(codigo, TipoTramite.PUBLICADO).orElseThrow(() -> new NoSuchElementException("Trámite inexistente"));
         if (!Boolean.TRUE.equals(tipo.getPublicadoPortal()) || !Boolean.TRUE.equals(tipo.getActivo())) {
             throw new NoSuchElementException("Trámite no disponible en el portal");
         }

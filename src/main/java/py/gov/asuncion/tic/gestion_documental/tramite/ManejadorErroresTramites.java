@@ -10,7 +10,8 @@ import java.util.NoSuchElementException;
 
 // Lo inexistente (o ajeno) se responde con 404 y lo prohibido con 403, con una página propia,
 // sin detalles internos. Solo para los controladores de trámites.
-@ControllerAdvice(assignableTypes = {PortalController.class, VerificacionController.class, TramiteInternoController.class})
+@ControllerAdvice(assignableTypes = {PortalController.class, VerificacionController.class, TramiteInternoController.class,
+        ConfiguracionTramitesController.class, AuditoriaController.class})
 public class ManejadorErroresTramites {
 
     @ExceptionHandler(NoSuchElementException.class)

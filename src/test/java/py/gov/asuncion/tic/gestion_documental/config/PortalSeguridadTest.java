@@ -31,7 +31,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 // 🌐 Puertas del portal (docs/diseno-piloto-portal-tramites.md §3): la cadena del portal y la interna no se
 // mezclan. Un contribuyente no entra al sistema interno ni un funcionario al portal; lo público es solo el
 // catálogo, el ingreso y la verificación. Los servicios están simulados: se prueba la puerta de entrada.
-@WebMvcTest(controllers = {PortalController.class, VerificacionController.class, TramiteInternoController.class})
+@WebMvcTest(controllers = {PortalController.class, VerificacionController.class, TramiteInternoController.class,
+        ConfiguracionTramitesController.class, AuditoriaController.class})
 @Import({SecurityConfig.class, PortalSecurityConfig.class})
 class PortalSeguridadTest {
 
@@ -45,6 +46,11 @@ class PortalSeguridadTest {
     @MockitoBean AlmacenTramites almacen;
     @MockitoBean UsuarioRepository usuarioRepository;
     @MockitoBean PoliticaAcceso politicaAcceso;
+    @MockitoBean AvisosService avisosService;
+    @MockitoBean RegistroIniciosSesion registroIniciosSesion;
+    @MockitoBean ConfiguracionTramitesService configuracionTramitesService;
+    @MockitoBean AuditoriaTramitesService auditoriaTramitesService;
+    @MockitoBean py.gov.asuncion.tic.gestion_documental.service.DocumentoService documentoService;
 
     private static final PreAuthenticatedAuthenticationToken CIUDADANO = new PreAuthenticatedAuthenticationToken(
             new CiudadanoSesion(1L, "4123456", "María Prueba"), "N/A", List.of(new SimpleGrantedAuthority("ROLE_CIUDADANO")));
@@ -113,6 +119,31 @@ class PortalSeguridadTest {
         assertEquals(200, hacer(get("/tramites/metricas").with(user("auditora"))).getResponse().getStatus());
         assertEquals(403, hacer(get("/tramites").with(user("auditora"))).getResponse().getStatus());
         assertEquals(403, hacer(post("/tramites/1/aprobar").with(user("auditora")).with(csrf())).getResponse().getStatus());
+    }
+
+    @Test
+    void configurarTramitesEsSoloDelConfigurador() throws Exception {
+        when(configuracionTramitesService.familias(any())).thenReturn(List.of());
+        // Quien tramita no configura
+        assertEquals(403, hacer(get("/tramites/configuracion").with(user("tecnico"))).getResponse().getStatus());
+        assertEquals(403, hacer(post("/tramites/configuracion/1/publicar").with(user("tecnico")).with(csrf())).getResponse().getStatus());
+        // El configurador configura, pero no entra a la bandeja ni a la auditoría
+        when(politicaAcceso.autoridades(any())).thenReturn(List.of(new SimpleGrantedAuthority(Accion.CONFIGURAR_TRAMITES.autoridad())));
+        assertEquals(200, hacer(get("/tramites/configuracion").with(user("configurador"))).getResponse().getStatus());
+        assertEquals(403, hacer(get("/tramites").with(user("configurador"))).getResponse().getStatus());
+        assertEquals(403, hacer(get("/auditoria/usuarios").with(user("configurador"))).getResponse().getStatus());
+        // Sin token CSRF no se publica
+        assertEquals(403, hacer(post("/tramites/configuracion/1/publicar").with(user("configurador"))).getResponse().getStatus());
+    }
+
+    @Test
+    void laAuditoriaEsSoloDelAuditor() throws Exception {
+        assertEquals(403, hacer(get("/auditoria/usuarios").with(user("tecnico"))).getResponse().getStatus());
+        assertEquals(403, hacer(get("/auditoria/tramites.csv").with(user("tecnico"))).getResponse().getStatus());
+        assertEquals(403, hacer(get("/auditoria/inicios").with(authentication(CIUDADANO))).getResponse().getStatus());
+        when(politicaAcceso.autoridades(any())).thenReturn(List.of(new SimpleGrantedAuthority(Accion.VER_DECISIONES.autoridad())));
+        when(auditoriaTramitesService.usuariosAuditables(any())).thenReturn(List.of());
+        assertEquals(200, hacer(get("/auditoria/usuarios").with(user("auditora"))).getResponse().getStatus());
     }
 
     @Test

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Avisos')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" style="max-width: 48rem;">
+    <h1 class="h4 fw-semibold mb-1">Avisos</h1>
+    <p class="text-muted small">Cada novedad de sus trámites. Si dejó un correo en <a th:href="@{/portal/mis-datos}">Mis datos</a>, también le llega por correo.</p>
+    <div th:if="${#lists.isEmpty(avisos)}" class="alert alert-secondary">Todavía no tiene avisos.</div>
+    <div th:each="a : ${avisos}" class="bg-white border rounded-3 p-3 mb-2" th:classappend="${!a.leido} ? 'border-primary'">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+            <strong th:text="${a.asunto}">Asunto</strong>
+            <span class="small text-muted" th:text="${#temporals.format(a.fechaCreacion, 'dd/MM/yyyy HH:mm')}"></span>
+        </div>
+        <div class="small mt-1" style="white-space: pre-line;" th:text="${a.cuerpo}"></div>
+        <div class="small text-muted mt-1">
+            <span th:if="${!a.leido}" class="badge bg-primary me-1">Nuevo</span>
+            <th:block th:switch="${a.correoEstado}">
+                <span th:case="'ENVIADO'"><i class="bi bi-envelope-check" aria-hidden="true"></i> Enviado por correo</span>
+                <span th:case="'SIMULADO'"><i class="bi bi-envelope-check" aria-hidden="true"></i> Enviado por correo (demostración)</span>
+                <span th:case="'PENDIENTE'"><i class="bi bi-envelope" aria-hidden="true"></i> Correo en envío</span>
+                <span th:case="'FALLIDO'"><i class="bi bi-envelope-x" aria-hidden="true"></i> No se pudo enviar el correo</span>
+                <span th:case="*">Solo en el portal</span>
+            </th:block>
+            · <a th:href="@{/portal/solicitudes}">Ver mis solicitudes</a>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Mis datos')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" style="max-width: 36rem;">
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+    <h1 class="h4 fw-semibold mb-3">Mis datos</h1>
+    <div class="bg-white border rounded-3 p-4 mb-3">
+        <dl class="row small mb-0">
+            <dt class="col-sm-4">Nombre</dt><dd class="col-sm-8" th:text="${persona.nombreCompleto}"></dd>
+            <dt class="col-sm-4">Cédula</dt><dd class="col-sm-8" th:text="${persona.documentoIdentidad}"></dd>
+            <dt class="col-sm-4">Identidad</dt><dd class="col-sm-8" th:text="${persona.proveedorIdentidad == 'MITIC'} ? 'Verificada con la identidad electrónica' : (${persona.proveedorIdentidad == 'PRESENCIAL'} ? 'Verificada en ventanilla' : 'Simulada (demostración)')"></dd>
+        </dl>
+        <p class="small text-muted mt-2 mb-0">El nombre y la cédula vienen de su identidad: no se modifican aquí.</p>
+    </div>
+    <form th:action="@{/portal/mis-datos}" method="post" class="bg-white border rounded-3 p-4">
+        <h2 class="h6 fw-semibold">Cómo avisarle</h2>
+        <div class="mb-2">
+            <label for="correo" class="form-label small fw-semibold">Correo electrónico</label>
+            <input id="correo" name="correo" type="email" class="form-control" maxlength="150" th:value="${persona.correo}" autocomplete="email">
+            <div class="form-text">Le enviamos un correo con cada novedad. Sin correo, los avisos quedan solo en el portal.</div>
+        </div>
+        <div class="mb-3">
+            <label for="telefono" class="form-label small fw-semibold">Teléfono (opcional)</label>
+            <input id="telefono" name="telefono" class="form-control" maxlength="40" th:value="${persona.telefono}" autocomplete="tel">
+        </div>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+    </form>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

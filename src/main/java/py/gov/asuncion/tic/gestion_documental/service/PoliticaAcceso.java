@@ -25,7 +25,7 @@ public class PoliticaAcceso {
 
     private static final Map<RolAsignacion, Set<Accion>> ACCIONES_POR_ROL = Map.of(
             // La mesa de entrada hace todo el trámite, pero no administra el sistema
-            RolAsignacion.MESA_ENTRADA, EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA, Accion.VER_DECISIONES)),
+            RolAsignacion.MESA_ENTRADA, EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA, Accion.VER_DECISIONES, Accion.CONFIGURAR_TRAMITES)),
             RolAsignacion.RESPONSABLE, EnumSet.of(Accion.DERIVAR, Accion.REGISTRAR_ACTUACION,
                     Accion.FORZAR_CIERRE, Accion.VER_AUDITORIA, Accion.VER_REPORTES, Accion.GESTIONAR_ARCHIVO),
             RolAsignacion.OPERADOR, EnumSet.of(Accion.REGISTRAR_ACTUACION),
@@ -33,7 +33,9 @@ public class PoliticaAcceso {
             RolAsignacion.ADMIN_SISTEMA, EnumSet.of(Accion.ADMINISTRAR_SISTEMA),
             RolAsignacion.CONSULTA, EnumSet.noneOf(Accion.class),
             // Datos sensibles (decisiones por funcionario): un rol aparte, con la aprobación de otro administrador
-            RolAsignacion.AUDITOR, EnumSet.of(Accion.VER_DECISIONES));
+            RolAsignacion.AUDITOR, EnumSet.of(Accion.VER_DECISIONES),
+            // Configura trámites (catálogo): no tramita ni ve expedientes por esta asignación
+            RolAsignacion.CONFIGURADOR, EnumSet.of(Accion.CONFIGURAR_TRAMITES));
 
     // Auditoría M12: sin asignación vigente no se trabaja. Toda asignación la aprueba otro administrador,
     // así que nadie crea una cuenta que tramite por su cuenta

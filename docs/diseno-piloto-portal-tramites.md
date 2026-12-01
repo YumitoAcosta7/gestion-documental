@@ -167,6 +167,50 @@ Cargada por la migración, **a confirmar con la DPU**:
 | Tasa | Sin tasa (no se sabe si se cobra) |
 | Publicado en el portal | No: se publica cuando la DPU confirme |
 
+## 5 bis. Parametrización, ventanilla, consultas y auditoría (V32)
+
+Capturas del recorrido completo en [capturas/](capturas/README.md).
+
+**Crear y mapear trámites sin base de datos.** El rol `CONFIGURADOR` arma el trámite desde
+`/tramites/configuracion`: datos generales (nombre, descripción, mesa virtual, tasa, plazos,
+referencia GEO), recorrido (pasos en orden, oficina, plazo en días hábiles, documento que emite),
+documentos que adjunta el contribuyente y datos del formulario. El editor avisa qué falta para
+publicar (sin pasos, sin oficina receptora, sin nada que pedir) y qué conviene revisar (un paso en
+una oficina sin personal asignado). Vista previa: el formulario tal como lo verá el contribuyente.
+
+**Versiones y cuatro ojos.** Borrador → en revisión → publicado → retirado. Quien envió la versión a
+revisión no puede publicarla: lo hace otro configurador (verificado en la base, en el servicio y en
+la pantalla). Para cambiar un trámite publicado se crea una versión nueva; al publicarla, la anterior
+queda retirada y las solicitudes en curso terminan con la versión con la que empezaron. Cada cambio
+queda en la auditoría del sistema.
+
+**Ventanilla.** Quien atiende la mesa receptora carga la solicitud de una persona que se presenta,
+con la cédula verificada a la vista y el recibo de caja si hay tasa. Queda con origen `PRESENCIAL`,
+registrada a nombre del funcionario, y la persona la sigue en el portal.
+
+**Consultas entre oficinas.** Desvío con retorno: la oficina del paso pregunta a otra dependencia y
+el expediente no cambia de paso. Mientras haya una consulta sin responder no se aprueba el informe.
+Pregunta y respuesta quedan en la bitácora (internas, no las ve el contribuyente).
+
+**Avisos.** Cada evento visible (recibida, admitida, observada, finalizada…) genera un aviso en
+`/portal/avisos` y, si la persona dejó correo, un correo con reintentos.
+
+**Auditoría de trámites y de usuarios.** Solo el rol `AUDITOR`, solo lectura:
+
+| Pestaña | Qué muestra |
+|---|---|
+| Actividad de usuarios | Todo lo que hizo una persona en un período: inicios de sesión (también fallidos), trámites, expedientes y administración. La consulta queda registrada |
+| Bitácora de trámites | Eventos de todas las solicitudes, con filtros y exportación CSV (registrada). El detalle de cada solicitud muestra la bitácora completa, informes con su huella y consultas |
+| Inicios de sesión | Sistema interno y portal, exitosos y fallidos, con IP y navegador (tabla inmutable) |
+| Cambios de configuración | Quién creó, modificó, envió a revisión, publicó o retiró cada trámite, y quién consultó datos sensibles |
+
+**Seguridad aplicada.** Menor privilegio (configurar, tramitar y auditar son roles distintos; el
+configurador y el auditor no tramitan); separación de funciones en la publicación y en la aprobación
+de informes; CSRF en todos los envíos; CSP sin JavaScript en línea; sesiones separadas entre portal
+e interno; bitácoras inmutables con disparadores; registro de inicios fallidos; validación de PDF y
+tamaño en las cargas; las cuentas `CONFIGURADOR` y `AUDITOR` son sensibles (restablecer su contraseña
+requiere segunda firma).
+
 ## 6. Pendientes externos
 
 1. **DAJ**: validez de la solicitud web con identidad MITIC y declaración jurada; validez del

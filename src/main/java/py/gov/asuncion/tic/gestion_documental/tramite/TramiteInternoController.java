@@ -14,6 +14,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import py.gov.asuncion.tic.gestion_documental.domain.Usuario;
 import py.gov.asuncion.tic.gestion_documental.repository.UsuarioRepository;
+import py.gov.asuncion.tic.gestion_documental.service.DocumentoService;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -28,11 +30,16 @@ public class TramiteInternoController {
     private final TramiteInternoService servicio;
     private final MetricasTramitesService metricas;
     private final UsuarioRepository usuarios;
+    private final PortalService portal;
+    private final DocumentoService documentoService;
 
-    public TramiteInternoController(TramiteInternoService servicio, MetricasTramitesService metricas, UsuarioRepository usuarios) {
+    public TramiteInternoController(TramiteInternoService servicio, MetricasTramitesService metricas, UsuarioRepository usuarios,
+                                    PortalService portal, DocumentoService documentoService) {
         this.servicio = servicio;
         this.metricas = metricas;
         this.usuarios = usuarios;
+        this.portal = portal;
+        this.documentoService = documentoService;
     }
 
     // 📊 Tablero: período por defecto, los últimos 90 días. "porFuncionario" muestra el resumen sensible
@@ -87,6 +94,15 @@ public class TramiteInternoController {
     @GetMapping
     public String bandeja(@RequestParam(defaultValue = "POR_ADMITIR") String bandeja, Authentication auth, Model model) {
         Usuario usuario = actual(auth);
+        model.addAttribute("consultasPendientes", servicio.contarConsultasRecibidas(usuario));
+        if ("CONSULTAS".equals(bandeja)) {
+            model.addAttribute("usuario", usuario);
+            model.addAttribute("bandejas", TramiteInternoService.Bandeja.values());
+            model.addAttribute("contadores", servicio.contadores(usuario));
+            model.addAttribute("filas", List.of());
+            model.addAttribute("consultas", servicio.consultasRecibidas(usuario));
+            return "tramites/bandeja";
+        }
         TramiteInternoService.Bandeja b;
         try {
             b = TramiteInternoService.Bandeja.valueOf(bandeja);
@@ -109,7 +125,82 @@ public class TramiteInternoController {
         model.addAttribute("d", detalle);
         model.addAttribute("estimacion", metricas.estimacion(detalle.solicitud()));
         model.addAttribute("resultados", ResultadoTramite.values());
+        if (detalle.acciones().consultar()) {
+            model.addAttribute("dependenciasAgrupadas", documentoService.obtenerDependenciasAgrupadas());
+        }
         return "tramites/solicitud";
+    }
+
+    // ── Ventanilla: quien se presenta en persona ─────────────────────────────────────
+
+    @GetMapping("/presencial")
+    public String ventanilla(Authentication auth, Model model) {
+        Usuario usuario = actual(auth);
+        model.addAttribute("usuario", usuario);
+        model.addAttribute("tramites", portal.tramitesDeVentanilla(usuario));
+        return "tramites/presencial";
+    }
+
+    @GetMapping("/presencial/{familia}")
+    public String formularioVentanilla(@PathVariable String familia, Authentication auth, Model model) {
+        Usuario usuario = actual(auth);
+        model.addAttribute("usuario", usuario);
+        model.addAttribute("tramites", portal.tramitesDeVentanilla(usuario));
+        model.addAttribute("f", portal.formularioVentanilla(usuario, familia));
+        return "tramites/presencial";
+    }
+
+    @PostMapping("/presencial/{familia}")
+    public String presentarEnVentanilla(@PathVariable String familia, @RequestParam String documento, @RequestParam String nombres,
+                                        @RequestParam String apellidos, @RequestParam(required = false) String correo,
+                                        @RequestParam(required = false) String telefono, @RequestParam(required = false) String reciboCaja,
+                                        MultipartHttpServletRequest request, Authentication auth, RedirectAttributes flash) {
+        Usuario usuario = actual(auth);
+        try {
+            SolicitudTramite s = portal.presentarEnVentanilla(usuario, familia,
+                    new PortalService.Persona(documento, nombres, apellidos, correo, telefono),
+                    PortalController.valoresDelFormulario(request), PortalController.archivosPorRequisito(request, "requisito_"), reciboCaja);
+            flash.addFlashAttribute("exito", "Solicitud " + s.getNumero()
+                    + " registrada. Entregue el número a la persona: con su cédula la sigue en el portal.");
+            return "redirect:/tramites/" + s.getId();
+        } catch (IllegalArgumentException | IllegalStateException | AccessDeniedException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+            return "redirect:/tramites/presencial/" + familia;
+        }
+    }
+
+    // ── Consultas a otra oficina (desvío con retorno) ────────────────────────────────
+
+    @PostMapping("/{id}/consultas")
+    public String consultar(@PathVariable Long id, @RequestParam(required = false) Integer destinoId, @RequestParam String pregunta,
+                            Authentication auth, RedirectAttributes flash) {
+        return ejecutar(id, flash, () -> {
+            servicio.consultar(actual(auth), id, destinoId, pregunta);
+            return "Consulta enviada. El informe del paso no se puede aprobar hasta que respondan.";
+        });
+    }
+
+    @PostMapping("/{id}/consultas/{consultaId}/responder")
+    public String responderConsulta(@PathVariable Long id, @PathVariable Long consultaId, @RequestParam String respuesta,
+                                    @RequestParam(value = "archivo", required = false) MultipartFile archivo,
+                                    Authentication auth, RedirectAttributes flash) {
+        return ejecutar(id, flash, () -> {
+            servicio.responderConsulta(actual(auth), id, consultaId, respuesta, archivo);
+            return "Respuesta enviada a la oficina que consultó.";
+        });
+    }
+
+    @PostMapping("/{id}/consultas/{consultaId}/retirar")
+    public String retirarConsulta(@PathVariable Long id, @PathVariable Long consultaId, Authentication auth, RedirectAttributes flash) {
+        return ejecutar(id, flash, () -> {
+            servicio.retirarConsulta(actual(auth), id, consultaId);
+            return "Consulta retirada.";
+        });
+    }
+
+    @GetMapping("/{id}/consultas/{consultaId}/respuesta")
+    public ResponseEntity<byte[]> respuestaConsulta(@PathVariable Long id, @PathVariable Long consultaId, Authentication auth) {
+        return PortalController.pdf(servicio.respuestaConsulta(actual(auth), id, consultaId));
     }
 
     @PostMapping("/{id}/admitir")

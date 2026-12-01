@@ -12,7 +12,8 @@ public enum Accion {
     VER_AUDITORIA,
     VER_REPORTES,          // reportes de las dependencias por las que actúa
     SUPERVISAR_PASES,      // retirar o reemplazar PDF de pases de otras dependencias del ámbito (confirmar es solo de la receptora)
-    VER_DECISIONES,        // resumen de decisiones de trámites por funcionario y su exportación (solo AUDITOR; datos sensibles)
+    VER_DECISIONES,        // auditoría: decisiones por funcionario, actividad de usuarios, inicios de sesión (solo AUDITOR; datos sensibles)
+    CONFIGURAR_TRAMITES,   // crear, mapear y publicar trámites (solo CONFIGURADOR)
     ADMINISTRAR_SISTEMA;   // usuarios, asignaciones, suplencias y feriados (solo ADMIN_SISTEMA)
 
     public String autoridad() {

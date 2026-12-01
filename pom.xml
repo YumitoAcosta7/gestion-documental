@@ -112,6 +112,11 @@
 			<artifactId>core</artifactId>
 			<version>3.5.3</version>
 		</dependency>
+		<!-- Avisos al contribuyente por correo (app.avisos.correo=smtp con spring.mail.*) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>

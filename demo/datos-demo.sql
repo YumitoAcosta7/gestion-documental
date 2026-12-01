@@ -53,7 +53,9 @@ INSERT INTO usuarios (id, nombre_completo, username, password_hash, dependencia_
  (4, 'Marcos Villalba (jefe urbanismo)',  'jefe2',     '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 23, true, false),
  (5, 'Sofía Rojas (analista tributaria)', 'analista',  '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 32, true, false),
  (6, 'Raúl Cáceres (jefe recaudaciones)', 'jefe_rec',  '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 31, true, false),
- (7, 'Elena Duarte (auditora)',           'auditora',  '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 1,  true, false)
+ (7, 'Elena Duarte (auditora)',           'auditora',  '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 1,  true, false),
+ (8, 'Carla Núñez (configuradora)',       'configurador',  '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 1, true, false),
+ (9, 'Pedro Acuña (configurador)',        'configurador2', '$2a$10$Cqz.a4qhdDXH2xaSsIk1KeLW2yWTBKpC6NF55Ad8CASIN21bjNUq2', 1, true, false)
 @@
 INSERT INTO asignaciones (usuario_id, rol, dependencia_ambito_id, incluye_subordinadas, vigente_desde, activa, es_suplencia, estado_aprobacion, fecha_hora_creacion) VALUES
  (1, 'MESA_ENTRADA', 11, false, DATE '2026-01-01', true, false, 'APROBADA', now()),
@@ -62,7 +64,9 @@ INSERT INTO asignaciones (usuario_id, rol, dependencia_ambito_id, incluye_subord
  (4, 'RESPONSABLE',  23, false, DATE '2026-01-01', true, false, 'APROBADA', now()),
  (5, 'OPERADOR',     31, true,  DATE '2026-01-01', true, false, 'APROBADA', now()),
  (6, 'RESPONSABLE',  31, true,  DATE '2026-01-01', true, false, 'APROBADA', now()),
- (7, 'AUDITOR',      1,  true,  DATE '2026-01-01', true, false, 'APROBADA', now())
+ (7, 'AUDITOR',      1,  true,  DATE '2026-01-01', true, false, 'APROBADA', now()),
+ (8, 'CONFIGURADOR', 1,  true,  DATE '2026-01-01', true, false, 'APROBADA', now()),
+ (9, 'CONFIGURADOR', 1,  true,  DATE '2026-01-01', true, false, 'APROBADA', now())
 @@
 SELECT setval(pg_get_serial_sequence('niveles_jerarquicos', 'id'), 10)
 @@
@@ -72,16 +76,17 @@ SELECT setval(pg_get_serial_sequence('usuarios', 'id'), 100)
 @@
 
 -- ── Trámites mapeados (recorridos tomados de GEO Expedientes) ───────────────────────
-INSERT INTO tipos_tramite (codigo, nombre, descripcion, dependencia_recepcion_id, publicado_portal, activo, tasa_guaranies, dias_admision, dias_observacion, referencia_geo) VALUES
+INSERT INTO tipos_tramite (codigo, nombre, descripcion, dependencia_recepcion_id, publicado_portal, activo, tasa_guaranies, dias_admision, dias_observacion, referencia_geo,
+                           familia, version, estado, creado_por_id, publicado_por_id, fecha_creacion, fecha_publicacion) VALUES
  ('USO-SUELO-COMERCIAL', 'Informe de uso de suelo para licencia y patente comercial',
   'Informa si la actividad comercial prevista está permitida en el inmueble según el plan regulador. Es el paso previo para solicitar la licencia y la patente comercial.',
-  23, true, true, 25000, 2, 10, '9/8/14'),
+  23, true, true, 25000, 2, 10, '9/8/14', 'USO-SUELO-COMERCIAL', 1, 'PUBLICADO', 8, 9, now() - INTERVAL '200 days', now() - INTERVAL '199 days'),
  ('CIERRE-PATENTE', 'Cierre de patente comercial',
   'Da de baja la patente comercial de un local que cerró, previa verificación del estado de cuenta.',
-  11, true, true, NULL, 1, 10, '1/1/4'),
+  11, true, true, NULL, 1, 10, '1/1/4', 'CIERRE-PATENTE', 1, 'PUBLICADO', 8, 9, now() - INTERVAL '200 days', now() - INTERVAL '199 days'),
  ('CCT-INMUEBLE', 'Certificado de cumplimiento tributario del inmueble',
   'Certifica que el inmueble no tiene deudas con la Municipalidad. Lo piden las escribanías para transferencias e hipotecas.',
-  32, true, true, 50000, 1, 5, '1/1/21')
+  32, true, true, 50000, 1, 5, '1/1/21', 'CCT-INMUEBLE', 1, 'PUBLICADO', 9, 8, now() - INTERVAL '200 days', now() - INTERVAL '199 days')
 @@
 INSERT INTO pasos_tramite (tipo_tramite_id, orden, nombre, dependencia_id, dias_habiles, tipo_documento)
 SELECT t.id, p.orden, p.nombre, p.dep, p.dias, p.doc
@@ -171,8 +176,9 @@ BEGIN
             adm := pres + make_interval(days => 1 + (i % 3));
 
             INSERT INTO solicitudes_tramite (numero, tipo_tramite_id, ciudadano_id, estado, declaracion_jurada, huella_presentacion,
-                                             fecha_creacion, fecha_presentacion, version)
-            VALUES ('SOL-HIST-' || lpad(n::text, 4, '0'), tipo.id, cid, 'PRESENTADA', true, md5(n::text) || md5(n::text), pres, pres, 0)
+                                             fecha_creacion, fecha_presentacion, version, origen, registrada_por_id)
+            VALUES ('SOL-HIST-' || lpad(n::text, 4, '0'), tipo.id, cid, 'PRESENTADA', true, md5(n::text) || md5(n::text), pres, pres, 0,
+                    CASE WHEN n % 6 = 0 THEN 'PRESENCIAL' ELSE 'PORTAL' END, CASE WHEN n % 6 = 0 THEN mesa END)
             RETURNING id INTO sid;
             INSERT INTO eventos_solicitud (solicitud_id, tipo_evento, estado_nuevo, detalle, visible_ciudadano, actor_tipo, actor, fecha_hora)
             VALUES (sid, 'PRESENTACION', 'PRESENTADA', 'Solicitud presentada con declaración jurada.', true, 'CIUDADANO', 'Contribuyente', pres);

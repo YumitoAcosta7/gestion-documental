@@ -12,7 +12,7 @@ document.addEventListener('change', function (e) {
     const t = e.target;
     // Mesa de entrada, responsable, auditor y administrador abarcan por defecto las subordinadas; operador y consulta, no
     if (t.id === 'selRol') {
-        document.getElementById('chkSub').checked = ['MESA_ENTRADA', 'RESPONSABLE', 'AUDITOR', 'ADMIN_SISTEMA'].includes(t.value);
+        document.getElementById('chkSub').checked = ['MESA_ENTRADA', 'RESPONSABLE', 'AUDITOR', 'CONFIGURADOR', 'ADMIN_SISTEMA'].includes(t.value);
     }
     // La suplencia necesita indicar a quién suple
     if (t.id === 'chkSuplencia') {

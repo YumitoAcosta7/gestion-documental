@@ -21,7 +21,7 @@
                 <p class="small text-muted flex-grow-1" th:text="${t.descripcion}">Descripción</p>
                 <div class="d-flex justify-content-between align-items-center">
                     <span class="small" th:text="${t.tieneTasa()} ? 'Tasa: ' + ${#numbers.formatInteger(t.tasaGuaranies, 1, 'POINT')} + ' Gs.' : 'Sin costo'">Sin costo</span>
-                    <a th:href="@{/portal/tramites/{c}(c=${t.codigo})}" class="btn btn-primary btn-sm">Iniciar</a>
+                    <a th:href="@{/portal/tramites/{c}(c=${t.familia})}" class="btn btn-primary btn-sm">Iniciar</a>
                 </div>
             </article>
         </div>

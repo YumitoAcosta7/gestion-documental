@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="'Auditoría ' + ${b.solicitud.numero}">Auditoría</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('auditoria')}"></aside>
+<div class="container-fluid py-3 px-4" th:with="s=${b.solicitud}">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo"><span th:text="${s.numero}"></span><th:block th:if="${s.numeroExpediente}"> · <span th:text="${s.numeroExpediente}"></span></th:block></h1>
+            <div class="cabecera-detalle"><span th:text="${s.tipoTramite.nombre}"></span> · versión <span th:text="${s.tipoTramite.version}"></span>
+                · ingresó por <span th:text="${s.origen == 'PRESENCIAL'} ? 'ventanilla' : 'el portal'"></span></div>
+        </div>
+        <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}"></span>
+    </div>
+    <a th:href="@{/auditoria/tramites}" class="small d-inline-block mb-3"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la bitácora</a>
+    <div class="row g-3">
+        <div class="col-xl-8">
+            <section class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">Bitácora completa (inmutable)</h2>
+                <ol class="linea-tiempo mb-0">
+                    <li th:each="e : ${b.eventos}">
+                        <div class="fecha">
+                            <span th:text="${#temporals.format(e.fechaHora, 'dd/MM/yyyy HH:mm:ss')}"></span> ·
+                            <code th:text="${e.tipoEvento}"></code> ·
+                            <span th:text="${e.actor}"></span>
+                            <span th:if="${e.estadoAnterior != null and e.estadoNuevo != e.estadoAnterior}"
+                                  th:text="' · ' + ${e.estadoAnterior} + ' → ' + ${e.estadoNuevo}"></span>
+                            <span th:if="${e.direccionIp}" th:text="' · IP ' + ${e.direccionIp}"></span>
+                            <span th:unless="${e.visibleCiudadano}" class="badge bg-light text-dark border">interno</span>
+                        </div>
+                        <div class="small text-break" th:text="${e.detalle}"></div>
+                    </li>
+                </ol>
+            </section>
+        </div>
+        <div class="col-xl-4">
+            <section class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Informes</h2>
+                <p th:if="${#lists.isEmpty(b.informes)}" class="small text-muted mb-0">Sin informes.</p>
+                <ul class="small mb-0 ps-3">
+                    <li th:each="i : ${b.informes}">Paso <span th:text="${i.pasoOrden}"></span>: <strong th:text="${i.resultadoPropuesto}"></strong>,
+                        <span th:text="${i.estado}"></span>. Cargó <span th:text="${b.usuarios.get(i.cargadoPorId)}"></span><th:block th:if="${i.revisadoPorId}">;
+                        revisó <span th:text="${b.usuarios.get(i.revisadoPorId)}"></span></th:block>.
+                        <div class="text-muted">Huella <code th:text="${#strings.substring(i.sha256, 0, 16)} + '…'"></code></div></li>
+                </ul>
+            </section>
+            <section class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">Consultas a otras oficinas</h2>
+                <p th:if="${#lists.isEmpty(b.consultas)}" class="small text-muted mb-0">Sin consultas.</p>
+                <ul class="small mb-0 ps-3">
+                    <li th:each="c : ${b.consultas}"><span th:text="${#temporals.format(c.fechaSolicitud, 'dd/MM/yyyy')}"></span>:
+                        <span th:text="${c.pregunta}"></span> — <strong th:text="${c.estado}"></strong>
+                        <div th:if="${c.respuesta}" class="text-muted" th:text="'Respuesta: ' + ${c.respuesta}"></div></li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</div>
+</body>
+</html>

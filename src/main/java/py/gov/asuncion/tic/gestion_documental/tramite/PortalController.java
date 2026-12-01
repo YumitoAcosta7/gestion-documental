@@ -36,19 +36,54 @@ public class PortalController {
     private final MetricasTramitesService metricas;
     private final ConfiguracionPortal configuracion;
     private final HttpSessionSecurityContextRepository repositorioContexto;
+    private final AvisosService avisos;
+    private final RegistroIniciosSesion registroIngresos;
 
     public PortalController(PortalService portal, MetricasTramitesService metricas, ConfiguracionPortal configuracion,
-                            HttpSessionSecurityContextRepository repositorioContextoPortal) {
+                            HttpSessionSecurityContextRepository repositorioContextoPortal, AvisosService avisos,
+                            RegistroIniciosSesion registroIngresos) {
         this.portal = portal;
         this.metricas = metricas;
         this.configuracion = configuracion;
         this.repositorioContexto = repositorioContextoPortal;
+        this.avisos = avisos;
+        this.registroIngresos = registroIngresos;
     }
 
     @ModelAttribute
     public void comunes(Model model, Authentication auth) {
+        CiudadanoSesion c = sesion(auth);
         model.addAttribute("configuracion", configuracion);
-        model.addAttribute("ciudadano", sesion(auth));
+        model.addAttribute("ciudadano", c);
+        model.addAttribute("avisosSinLeer", c == null ? 0 : avisos.sinLeer(c.id()));
+    }
+
+    // ── Avisos y datos de contacto ──────────────────────────────────────────────────
+
+    @GetMapping("/avisos")
+    public String verAvisos(Authentication auth, Model model) {
+        CiudadanoSesion c = sesion(auth);
+        model.addAttribute("avisos", avisos.delCiudadano(c.id()));
+        avisos.marcarLeidos(c.id());
+        return "portal/avisos";
+    }
+
+    @GetMapping("/mis-datos")
+    public String misDatos(Authentication auth, Model model) {
+        model.addAttribute("persona", portal.persona(sesion(auth)));
+        return "portal/mis-datos";
+    }
+
+    @PostMapping("/mis-datos")
+    public String guardarMisDatos(@RequestParam(required = false) String correo, @RequestParam(required = false) String telefono,
+                                  Authentication auth, RedirectAttributes flash) {
+        try {
+            portal.actualizarContacto(sesion(auth), correo, telefono);
+            flash.addFlashAttribute("exito", "Datos de contacto guardados. Le avisaremos por correo cada novedad de sus trámites.");
+        } catch (IllegalArgumentException e) {
+            flash.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/portal/mis-datos";
     }
 
     @GetMapping({"", "/"})
@@ -82,9 +117,11 @@ public class PortalController {
         try {
             sesion = portal.ingresar("SIMULADO", documento, nombres, apellidos, correo, "SIMULADO");
         } catch (IllegalArgumentException e) {
+            registroIngresos.registrar(InicioSesion.PORTAL, "C.I. " + documento, false, e.getMessage());
             flash.addFlashAttribute("error", e.getMessage());
             return "redirect:/portal/ingresar/simulado";
         }
+        registroIngresos.registrar(InicioSesion.PORTAL, "C.I. " + sesion.documento(), true, "Identidad simulada");
         // Nueva sesión al identificarse (fijación de sesión) y contexto propio del portal
         request.getSession(true);
         request.changeSessionId();
@@ -214,7 +251,7 @@ public class PortalController {
     }
 
     // Datos "campo_<clave>" del formulario
-    private static Map<String, String> valoresDelFormulario(HttpServletRequest request) {
+    static Map<String, String> valoresDelFormulario(HttpServletRequest request) {
         Map<String, String> valores = new HashMap<>();
         request.getParameterMap().forEach((clave, v) -> {
             if (clave.startsWith("campo_") && v.length > 0) {
@@ -225,7 +262,7 @@ public class PortalController {
     }
 
     // Archivos "prefijo<idRequisito>" del formulario
-    private static Map<Integer, MultipartFile> archivosPorRequisito(MultipartHttpServletRequest request, String prefijo) {
+    static Map<Integer, MultipartFile> archivosPorRequisito(MultipartHttpServletRequest request, String prefijo) {
         Map<Integer, MultipartFile> archivos = new HashMap<>();
         request.getFileMap().forEach((nombre, archivo) -> {
             if (nombre.startsWith(prefijo)) {

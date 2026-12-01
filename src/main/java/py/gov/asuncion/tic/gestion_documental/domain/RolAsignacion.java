@@ -7,5 +7,6 @@ public enum RolAsignacion {
     RESPONSABLE,
     OPERADOR,
     CONSULTA,
-    AUDITOR     // ve las decisiones de los trámites por funcionario y las exporta (V31); no tramita
+    AUDITOR,    // auditoría: decisiones por funcionario, actividad de usuarios e inicios de sesión (V31); no tramita
+    CONFIGURADOR // crea y mapea los trámites; publicar exige a otro configurador (V32); no tramita
 }

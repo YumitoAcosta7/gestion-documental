@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${e.tipo.nombre} + ' - Configurar trámites'">Trámite</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('configuracion')}"></aside>
+<div class="container-fluid py-3 px-4" th:with="t=${e.tipo}, ed=${e.tipo.editable()}">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo"><span th:text="${t.nombre}"></span>
+                <span class="estado ms-2" th:classappend="${t.estado == 'PUBLICADO'} ? 'estado-FINALIZADA' : (${t.estado == 'EN_REVISION'} ? 'estado-OBSERVADA' : (${t.estado == 'RETIRADO'} ? 'estado-DESISTIDA'))"
+                      th:text="'Versión ' + ${t.version} + ' · ' + ${t.estadoDescripcion}"></span></h1>
+            <div class="cabecera-detalle">Código <code th:text="${t.familia}"></code>
+                <th:block th:if="${t.referenciaGeo}"> · en GEO: <span th:text="${t.referenciaGeo}"></span></th:block></div>
+        </div>
+        <a th:href="@{/tramites/configuracion/{id}/vista-previa(id=${t.id})}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+            <i class="bi bi-eye" aria-hidden="true"></i> Vista previa del formulario</a>
+    </div>
+    <a th:href="@{/tramites/configuracion}" class="small d-inline-block mb-2"><i class="bi bi-arrow-left" aria-hidden="true"></i> Todos los trámites</a>
+    <div th:if="${exito}" class="alert alert-success small" role="status" th:text="${exito}"></div>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
+    <div th:if="${t.motivoDevolucion}" class="alert alert-warning small"><strong>Devuelta en la revisión:</strong> <span th:text="${t.motivoDevolucion}"></span></div>
+
+    <!-- Estado y acciones -->
+    <section class="bg-white border rounded-3 p-3 mb-3">
+        <div class="row g-3 align-items-start">
+            <div class="col-lg-7">
+                <h2 class="h6 fw-semibold mb-2">Estado</h2>
+                <ul class="small mb-2 ps-3">
+                    <li>Creada por <span th:text="${t.creadoPorId != null ? e.usuarios.get(t.creadoPorId) : 'carga inicial'}"></span>
+                        el <span th:text="${#temporals.format(t.fechaCreacion, 'dd/MM/yyyy HH:mm')}"></span></li>
+                    <li th:if="${t.enviadoRevisionPorId}">Enviada a revisión por <span th:text="${e.usuarios.get(t.enviadoRevisionPorId)}"></span>
+                        el <span th:text="${#temporals.format(t.fechaEnvioRevision, 'dd/MM/yyyy HH:mm')}"></span></li>
+                    <li th:if="${t.publicadoPorId}">Publicada por <span th:text="${e.usuarios.get(t.publicadoPorId)}"></span>
+                        el <span th:text="${#temporals.format(t.fechaPublicacion, 'dd/MM/yyyy HH:mm')}"></span></li>
+                </ul>
+                <div th:if="${!#lists.isEmpty(e.problemas)}" class="alert alert-warning small mb-2 py-2">
+                    <strong>Falta completar:</strong>
+                    <ul class="mb-0 ps-3"><li th:each="p : ${e.problemas}" th:text="${p}"></li></ul>
+                </div>
+                <div th:if="${!#lists.isEmpty(e.advertencias)}" class="alert alert-secondary small mb-0 py-2">
+                    <strong>Atención:</strong>
+                    <ul class="mb-0 ps-3"><li th:each="p : ${e.advertencias}" th:text="${p}"></li></ul>
+                </div>
+            </div>
+            <div class="col-lg-5 d-flex flex-column gap-2">
+                <form th:if="${ed}" th:action="@{/tramites/configuracion/{id}/enviar(id=${t.id})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-primary btn-sm w-100" th:disabled="${!#lists.isEmpty(e.problemas)}">
+                        <i class="bi bi-send-check" aria-hidden="true"></i> Enviar a revisión</button>
+                    <div class="form-text">Después la publica otro configurador.</div>
+                </form>
+                <th:block th:if="${t.estado == 'EN_REVISION'}">
+                    <form th:if="${e.puedePublicar}" th:action="@{/tramites/configuracion/{id}/publicar(id=${t.id})}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-globe2" aria-hidden="true"></i> Aprobar y publicar en el portal</button>
+                    </form>
+                    <p th:unless="${e.puedePublicar}" class="small text-muted mb-0">Usted la envió a revisión: la publica otro configurador.</p>
+                    <form th:action="@{/tramites/configuracion/{id}/devolver(id=${t.id})}" method="post" class="m-0">
+                        <textarea th:if="${e.puedePublicar}" name="motivo" rows="2" maxlength="2000" class="form-control form-control-sm mb-1" required
+                                  placeholder="Qué hay que corregir"></textarea>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm w-100"
+                                th:text="${e.puedePublicar} ? 'Devolver a borrador con observaciones' : 'Retirar de revisión para seguir editando'"></button>
+                    </form>
+                </th:block>
+                <form th:if="${ed}" th:action="@{/tramites/configuracion/{id}/descartar(id=${t.id})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-link btn-sm text-danger p-0">Descartar este borrador</button>
+                </form>
+                <p th:if="${t.estado == 'PUBLICADO' or t.estado == 'RETIRADO'}" class="small text-muted mb-0">
+                    Esta versión no se modifica. Para cambiar el trámite, cree una versión nueva desde la lista.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Datos generales -->
+    <section class="bg-white border rounded-3 p-3 mb-3">
+        <h2 class="h6 fw-semibold">Datos generales</h2>
+        <form th:action="@{/tramites/configuracion/{id}/datos(id=${t.id})}" method="post" class="row g-2 small">
+            <fieldset class="contents" th:disabled="${!ed}" style="display: contents;">
+                <div class="col-md-6">
+                    <label class="form-label mb-0" for="nombre">Nombre</label>
+                    <input id="nombre" name="nombre" class="form-control form-control-sm" maxlength="200" required th:value="${t.nombre}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label mb-0" for="dependenciaRecepcionId">Oficina que recibe (mesa virtual)</label>
+                    <select id="dependenciaRecepcionId" name="dependenciaRecepcionId" class="form-select form-select-sm" required>
+                        <optgroup th:each="g : ${dependenciasAgrupadas}" th:label="${g.etiqueta}">
+                            <option th:each="op : ${g.opciones}" th:value="${op.id}" th:text="${op.texto}" th:selected="${op.id == t.dependenciaRecepcionId}"></option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label mb-0" for="descripcion">Descripción para el contribuyente</label>
+                    <textarea id="descripcion" name="descripcion" rows="2" maxlength="2000" class="form-control form-control-sm" th:text="${t.descripcion}"></textarea>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-0" for="tasa">Tasa (Gs.)</label>
+                    <input id="tasa" name="tasa" type="number" min="0" step="1000" class="form-control form-control-sm" th:value="${t.tasaGuaranies}" placeholder="Sin costo">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-0" for="diasAdmision">Días para admitir</label>
+                    <input id="diasAdmision" name="diasAdmision" type="number" min="1" max="60" class="form-control form-control-sm" required th:value="${t.diasAdmision}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-0" for="diasObservacion">Días para responder observaciones</label>
+                    <input id="diasObservacion" name="diasObservacion" type="number" min="1" max="90" class="form-control form-control-sm" required th:value="${t.diasObservacion}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label mb-0" for="referenciaGeo">Referencia en GEO (opcional)</label>
+                    <input id="referenciaGeo" name="referenciaGeo" class="form-control form-control-sm" maxlength="20" th:value="${t.referenciaGeo}" placeholder="p. ej. 9/8/14">
+                </div>
+                <div class="col-12" th:if="${ed}"><button type="submit" class="btn btn-primary btn-sm">Guardar datos</button></div>
+            </fieldset>
+        </form>
+    </section>
+
+    <!-- Recorrido -->
+    <section class="bg-white border rounded-3 p-3 mb-3" id="recorrido">
+        <h2 class="h6 fw-semibold">Recorrido</h2>
+        <p class="small text-muted">El expediente pasa por estos pasos en orden. En cada uno, la oficina carga un documento y lo aprueba un
+            responsable; puede consultar a otra oficina, observar al contribuyente o volver al paso anterior.</p>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3 small">
+            <span class="border rounded-3 px-2 py-1 bg-light"><i class="bi bi-inbox" aria-hidden="true"></i> Mesa: <span th:text="${e.dependencias.get(t.dependenciaRecepcionId)}"></span></span>
+            <th:block th:each="p : ${e.pasos}">
+                <i class="bi bi-arrow-right text-muted" aria-hidden="true"></i>
+                <span class="border rounded-3 px-2 py-1"><strong th:text="${p.orden} + '.'"></strong> <span th:text="${p.nombre}"></span>
+                    <span class="text-muted" th:text="'· ' + ${p.diasHabiles} + ' d'"></span></span>
+            </th:block>
+            <i class="bi bi-arrow-right text-muted" aria-hidden="true"></i>
+            <span class="border rounded-3 px-2 py-1 bg-light"><i class="bi bi-qr-code" aria-hidden="true"></i> Resultado con código de verificación</span>
+        </div>
+        <table class="table table-sm small align-middle" th:unless="${#lists.isEmpty(e.pasos)}">
+            <thead><tr><th>#</th><th>Paso</th><th>Oficina</th><th>Plazo</th><th>Documento</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="p, it : ${e.pasos}">
+                <td th:text="${p.orden}"></td>
+                <td th:text="${p.nombre}"></td>
+                <td th:text="${e.dependencias.get(p.dependenciaId)}"></td>
+                <td th:text="${p.diasHabiles} + ' días hábiles'"></td>
+                <td th:text="${p.tipoDocumento}"></td>
+                <td class="text-end text-nowrap" th:if="${ed}">
+                    <form th:action="@{/tramites/configuracion/{id}/pasos/{p}/subir(id=${t.id},p=${p.id})}" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-light" th:disabled="${it.first}" title="Subir" aria-label="Subir"><i class="bi bi-arrow-up"></i></button></form>
+                    <form th:action="@{/tramites/configuracion/{id}/pasos/{p}/bajar(id=${t.id},p=${p.id})}" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-light" th:disabled="${it.last}" title="Bajar" aria-label="Bajar"><i class="bi bi-arrow-down"></i></button></form>
+                    <form th:action="@{/tramites/configuracion/{id}/pasos/{p}/quitar(id=${t.id},p=${p.id})}" method="post" class="d-inline">
+                        <button class="btn btn-sm btn-light text-danger" title="Quitar" aria-label="Quitar"><i class="bi bi-trash"></i></button></form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <details th:if="${ed}" th:open="${#lists.isEmpty(e.pasos)}">
+            <summary class="small fw-semibold"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar un paso</summary>
+            <form th:action="@{/tramites/configuracion/{id}/pasos(id=${t.id})}" method="post" class="row g-2 small mt-1">
+                <div class="col-md-4"><label class="form-label mb-0" for="pnombre">Qué se hace</label>
+                    <input id="pnombre" name="nombre" class="form-control form-control-sm" maxlength="200" required placeholder="Informe técnico del inmueble"></div>
+                <div class="col-md-4"><label class="form-label mb-0" for="pdep">Oficina</label>
+                    <select id="pdep" name="dependenciaId" class="form-select form-select-sm" required>
+                        <option value="" selected disabled>Seleccione…</option>
+                        <optgroup th:each="g : ${dependenciasAgrupadas}" th:label="${g.etiqueta}">
+                            <option th:each="op : ${g.opciones}" th:value="${op.id}" th:text="${op.texto}"></option>
+                        </optgroup>
+                    </select></div>
+                <div class="col-md-2"><label class="form-label mb-0" for="pdias">Plazo (días hábiles)</label>
+                    <input id="pdias" name="dias" type="number" min="1" max="120" value="3" class="form-control form-control-sm" required></div>
+                <div class="col-md-2"><label class="form-label mb-0" for="pdoc">Documento</label>
+                    <select id="pdoc" name="tipoDocumento" class="form-select form-select-sm">
+                        <option th:each="d : ${tiposDocumento}" th:value="${d}" th:text="${d}"></option>
+                    </select></div>
+                <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Agregar al final del recorrido</button></div>
+            </form>
+        </details>
+    </section>
+
+    <div class="row g-3">
+        <!-- Documentos que pide -->
+        <section class="col-lg-6" id="documentos">
+            <div class="bg-white border rounded-3 p-3 h-100">
+                <h2 class="h6 fw-semibold">Documentos que adjunta el contribuyente</h2>
+                <ul class="list-unstyled small mb-2">
+                    <li th:each="r, it : ${e.requisitos}" class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                        <span><span th:text="${r.descripcion}"></span>
+                            <span class="badge" th:classappend="${r.obligatorio} ? 'bg-primary' : 'bg-light text-dark border'" th:text="${r.obligatorio} ? 'obligatorio' : 'opcional'"></span></span>
+                        <span class="text-nowrap" th:if="${ed}">
+                            <form th:action="@{/tramites/configuracion/{id}/requisitos/{r}/subir(id=${t.id},r=${r.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light" th:disabled="${it.first}" aria-label="Subir"><i class="bi bi-arrow-up"></i></button></form>
+                            <form th:action="@{/tramites/configuracion/{id}/requisitos/{r}/bajar(id=${t.id},r=${r.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light" th:disabled="${it.last}" aria-label="Bajar"><i class="bi bi-arrow-down"></i></button></form>
+                            <form th:action="@{/tramites/configuracion/{id}/requisitos/{r}/quitar(id=${t.id},r=${r.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light text-danger" aria-label="Quitar"><i class="bi bi-trash"></i></button></form>
+                        </span>
+                    </li>
+                    <li th:if="${#lists.isEmpty(e.requisitos)}" class="text-muted">Todavía no pide documentos.</li>
+                </ul>
+                <form th:if="${ed}" th:action="@{/tramites/configuracion/{id}/requisitos(id=${t.id})}" method="post" class="row g-2 small">
+                    <div class="col-12"><label class="form-label mb-0" for="rdesc">Documento (PDF)</label>
+                        <input id="rdesc" name="descripcion" class="form-control form-control-sm" maxlength="300" required placeholder="Título de propiedad o constancia catastral"></div>
+                    <div class="col-auto form-check ms-2"><input class="form-check-input" type="checkbox" id="robl" name="obligatorio" value="true" checked>
+                        <label class="form-check-label" for="robl">Obligatorio</label></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Agregar documento</button></div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Formulario -->
+        <section class="col-lg-6" id="formulario">
+            <div class="bg-white border rounded-3 p-3 h-100">
+                <h2 class="h6 fw-semibold">Datos que completa el contribuyente</h2>
+                <ul class="list-unstyled small mb-2">
+                    <li th:each="c, it : ${e.campos}" class="d-flex justify-content-between align-items-center border-bottom py-1 gap-2">
+                        <span><span th:text="${c.etiqueta}"></span>
+                            <span class="badge" th:classappend="${c.obligatorio} ? 'bg-primary' : 'bg-light text-dark border'" th:text="${c.obligatorio} ? 'obligatorio' : 'opcional'"></span>
+                            <span class="text-muted d-block" th:if="${c.ayuda}" th:text="${c.ayuda}"></span></span>
+                        <span class="text-nowrap" th:if="${ed}">
+                            <form th:action="@{/tramites/configuracion/{id}/campos/{c}/subir(id=${t.id},c=${c.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light" th:disabled="${it.first}" aria-label="Subir"><i class="bi bi-arrow-up"></i></button></form>
+                            <form th:action="@{/tramites/configuracion/{id}/campos/{c}/bajar(id=${t.id},c=${c.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light" th:disabled="${it.last}" aria-label="Bajar"><i class="bi bi-arrow-down"></i></button></form>
+                            <form th:action="@{/tramites/configuracion/{id}/campos/{c}/quitar(id=${t.id},c=${c.id})}" method="post" class="d-inline">
+                                <button class="btn btn-sm btn-light text-danger" aria-label="Quitar"><i class="bi bi-trash"></i></button></form>
+                        </span>
+                    </li>
+                    <li th:if="${#lists.isEmpty(e.campos)}" class="text-muted">Todavía no pide datos.</li>
+                </ul>
+                <form th:if="${ed}" th:action="@{/tramites/configuracion/{id}/campos(id=${t.id})}" method="post" class="row g-2 small">
+                    <div class="col-md-7"><label class="form-label mb-0" for="cet">Pregunta</label>
+                        <input id="cet" name="etiqueta" class="form-control form-control-sm" maxlength="150" required placeholder="Cuenta corriente catastral"></div>
+                    <div class="col-md-5"><label class="form-label mb-0" for="clargo">Largo máximo</label>
+                        <input id="clargo" name="largoMaximo" type="number" min="1" max="2000" value="200" class="form-control form-control-sm" required>
+                        <div class="form-text">Más de 200: se muestra como texto largo.</div></div>
+                    <div class="col-12"><label class="form-label mb-0" for="cay">Ayuda (opcional)</label>
+                        <input id="cay" name="ayuda" class="form-control form-control-sm" maxlength="300" placeholder="Dónde encontrarlo, con un ejemplo"></div>
+                    <div class="col-auto form-check ms-2"><input class="form-check-input" type="checkbox" id="cobl" name="obligatorio" value="true" checked>
+                        <label class="form-check-label" for="cobl">Obligatorio</label></div>
+                    <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Agregar dato</button></div>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- Versiones -->
+    <section class="bg-white border rounded-3 p-3 my-3">
+        <h2 class="h6 fw-semibold">Versiones de este trámite</h2>
+        <table class="table table-sm small mb-0">
+            <thead><tr><th>Versión</th><th>Estado</th><th>Publicada</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="v : ${e.versiones}" th:classappend="${v.id == t.id} ? 'table-active'">
+                <td th:text="${v.version}"></td>
+                <td th:text="${v.estadoDescripcion}"></td>
+                <td th:text="${v.fechaPublicacion != null ? #temporals.format(v.fechaPublicacion, 'dd/MM/yyyy') : '-'}"></td>
+                <td><a th:unless="${v.id == t.id}" th:href="@{/tramites/configuracion/{id}(id=${v.id})}">ver</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

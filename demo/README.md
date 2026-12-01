@@ -49,10 +49,12 @@ Contraseña de todos: **`Demo12345x`** (solo existe en esta demostración).
 | `tecnico` | Diego Ortiz, técnico de Ordenamiento Urbano | Recibe el informe de uso de suelo: admite, observa, carga el informe |
 | `jefe` | Ana Giménez, jefa de Ordenamiento Urbano | Aprueba o devuelve informes de uso de suelo; ve el tablero |
 | `jefe2` | Marcos Villalba, otro jefe de la misma unidad | Igual que `jefe` (sirve para comparar en el tablero) |
-| `mesa` | Lucía Benítez, Mesa Central de Entradas | Recibe el cierre de patente |
+| `mesa` | Lucía Benítez, Mesa Central de Entradas | Recibe el cierre de patente; atiende en ventanilla a quien se presenta en persona |
 | `analista` | Sofía Rojas, Recaudaciones | Carga los informes del cierre de patente y del certificado tributario |
 | `jefe_rec` | Raúl Cáceres, jefe de Recaudaciones | Los aprueba |
-| `auditora` | Elena Duarte, auditora de trámites | Solo el tablero, las decisiones por funcionario y su exportación |
+| `auditora` | Elena Duarte, auditora de trámites | Solo la auditoría (`/auditoria`): actividad de cada usuario, bitácora de trámites, inicios de sesión, cambios de configuración y decisiones por funcionario. No tramita |
+| `configurador` | Carla Núñez, configuradora de trámites | Crea trámites, arma su recorrido, documentos y formulario, y los envía a revisión (`/tramites/configuracion`). No tramita |
+| `configurador2` | Pedro Acuña, otro configurador | Revisa y publica lo que armó `configurador` (nadie publica lo que él mismo envió) |
 
 El contribuyente entra por `/portal` → **Ingresar con Identidad Electrónica** con cualquier cédula y nombre.
 

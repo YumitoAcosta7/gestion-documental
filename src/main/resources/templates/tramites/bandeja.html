@@ -28,9 +28,37 @@
                 <span th:if="${contadores.containsKey(b)}" class="badge bg-light text-dark ms-1" th:text="${contadores.get(b)}">0</span>
             </a>
         </li>
+        <li class="nav-item">
+            <a th:href="@{/tramites(bandeja='CONSULTAS')}" th:class="${'nav-link py-1 px-3 rounded-pill ' + (consultas != null ? 'active' : 'border')}">
+                Consultas recibidas
+                <span th:if="${consultasPendientes > 0}" class="badge bg-warning text-dark ms-1" th:text="${consultasPendientes}">0</span>
+            </a>
+        </li>
+        <li class="nav-item ms-auto">
+            <a th:href="@{/tramites/presencial}" class="btn btn-outline-primary btn-sm rounded-pill"><i class="bi bi-person-plus" aria-hidden="true"></i> Atender en ventanilla</a>
+        </li>
     </ul>
 
-    <div th:if="${#lists.isEmpty(filas)}" class="alert alert-secondary small">No hay solicitudes en esta bandeja.</div>
+    <th:block th:if="${consultas != null}">
+        <p class="small text-muted">Otras oficinas piden la opinión de la suya sobre un expediente. El expediente no avanza hasta que respondan.</p>
+        <div th:if="${#lists.isEmpty(consultas)}" class="alert alert-secondary small">No hay consultas pendientes.</div>
+        <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(consultas)}">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Expediente</th><th>Trámite</th><th>Consulta</th><th>Pregunta</th><th>Desde</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${consultas}">
+                    <td><a th:href="@{/tramites/{id}(id=${c.solicitud.id})} + '#consultas'" class="fw-semibold" th:text="${c.solicitud.numeroExpediente}">EXP</a></td>
+                    <td th:text="${c.solicitud.tipoTramite.nombre}"></td>
+                    <td th:text="${c.origen}"></td>
+                    <td th:text="${c.consulta.pregunta}"></td>
+                    <td class="text-nowrap" th:text="${#temporals.format(c.consulta.fechaSolicitud, 'dd/MM/yyyy')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <div th:if="${consultas == null and #lists.isEmpty(filas)}" class="alert alert-secondary small">No hay solicitudes en esta bandeja.</div>
 
     <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(filas)}">
         <table class="table table-hover align-middle mb-0 small">

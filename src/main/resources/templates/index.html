@@ -48,6 +48,8 @@
             </button>
             <a sec:authorize="hasAuthority('PERMISO_REGISTRAR_ACTUACION')" th:href="@{/tramites}" class="lateral-item"><i class="bi bi-globe2" aria-hidden="true"></i>Trámites del portal</a>
             <a sec:authorize="hasAnyAuthority('PERMISO_REGISTRAR_ACTUACION', 'PERMISO_VER_DECISIONES')" th:href="@{/tramites/metricas}" class="lateral-item"><i class="bi bi-speedometer2" aria-hidden="true"></i>Tablero de trámites</a>
+            <a sec:authorize="hasAuthority('PERMISO_CONFIGURAR_TRAMITES')" th:href="@{/tramites/configuracion}" class="lateral-item"><i class="bi bi-diagram-3" aria-hidden="true"></i>Configurar trámites</a>
+            <a sec:authorize="hasAuthority('PERMISO_VER_DECISIONES')" th:href="@{/auditoria}" class="lateral-item"><i class="bi bi-shield-check" aria-hidden="true"></i>Auditoría</a>
             <a sec:authorize="hasAuthority('PERMISO_VER_REPORTES')" th:href="@{/reportes}" class="lateral-item"><i class="bi bi-bar-chart" aria-hidden="true"></i>Reportes</a>
             <button sec:authorize="hasAuthority('PERMISO_GESTIONAR_ARCHIVO')" type="button" class="lateral-item" data-bs-toggle="modal" data-bs-target="#modalBiblioratos">
                 <i class="bi bi-archive" aria-hidden="true"></i>Biblioratos

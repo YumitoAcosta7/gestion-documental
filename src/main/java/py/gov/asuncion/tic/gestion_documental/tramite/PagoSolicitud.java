@@ -44,4 +44,8 @@ public class PagoSolicitud {
 
     @Column(name = "fecha_confirmacion")
     private LocalDateTime fechaConfirmacion;
+
+    // Pago en la caja municipal registrado por un funcionario (ingreso presencial, V32)
+    @Column(name = "registrado_por_id")
+    private Integer registradoPorId;
 }

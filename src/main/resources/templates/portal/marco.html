@@ -30,6 +30,11 @@
                 <th:block th:if="${ciudadano != null}">
                     <span><i class="bi bi-person-circle" aria-hidden="true"></i> <span th:text="${ciudadano.nombre}">Nombre</span></span>
                     <a th:href="@{/portal/solicitudes}" class="btn btn-sm btn-outline-light">Mis solicitudes</a>
+                    <a th:href="@{/portal/avisos}" class="btn btn-sm btn-outline-light position-relative" aria-label="Avisos">
+                        <i class="bi bi-bell" aria-hidden="true"></i> Avisos
+                        <span th:if="${avisosSinLeer != null and avisosSinLeer > 0}" class="badge bg-warning text-dark ms-1" th:text="${avisosSinLeer}">1</span>
+                    </a>
+                    <a th:href="@{/portal/mis-datos}" class="btn btn-sm btn-outline-light" aria-label="Mis datos"><i class="bi bi-person-gear" aria-hidden="true"></i></a>
                     <form th:action="@{/portal/salir}" method="post" class="m-0">
                         <button type="submit" class="btn btn-sm btn-link text-decoration-none">Salir</button>
                     </form>
