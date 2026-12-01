@@ -43,3 +43,6 @@ uploads/
 
 ### Docker: configuración de cada servidor (sin contraseñas, pero propia de cada uno) ###
 .env
+
+### Demostración: PDF generados al usarla (demo/README.md) ###
+demo-archivos/

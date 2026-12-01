@@ -8,42 +8,22 @@
     <h1 class="h4 fw-semibold mb-3">Ingresar</h1>
 
     <div class="bg-white border rounded-3 p-4 mb-3">
-        <p class="mb-3">Para presentar y seguir sus trámites, identifíquese con su <strong>identidad electrónica</strong>.</p>
-        <button type="button" class="btn btn-primary w-100" disabled>
-            <i class="bi bi-shield-lock" aria-hidden="true"></i> Ingresar con Identidad Electrónica (MITIC)
+        <p class="mb-3">Para presentar y seguir sus trámites, identifíquese con su <strong>identidad electrónica</strong>.
+            No necesita crear una cuenta ni una contraseña nueva.</p>
+        <a th:if="${configuracion.identidadSimulada}" th:href="@{/portal/ingresar/simulado}" class="btn btn-primary w-100">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i> Ingresar con Identidad Electrónica
+        </a>
+        <button th:unless="${configuracion.identidadSimulada}" type="button" class="btn btn-primary w-100" disabled>
+            <i class="bi bi-shield-lock" aria-hidden="true"></i> Ingresar con Identidad Electrónica
         </button>
-        <p class="small text-muted mt-2 mb-0">En preparación: la integración con el MITIC se habilita cuando esté disponible su documentación técnica.</p>
+        <p th:unless="${configuracion.ingresoHabilitado}" class="small text-muted mt-2 mb-0">
+            En preparación: el ingreso se habilita con la integración de la identidad electrónica del MITIC.</p>
     </div>
 
-    <div th:if="${configuracion.identidadSimulada}" class="bg-white border border-warning rounded-3 p-4">
-        <h2 class="h6 fw-semibold">Ingreso de prueba (identidad simulada)</h2>
-        <p class="small text-muted">Solo para probar el portal. No se verifica la identidad.</p>
-        <form th:action="@{/portal/ingresar/simulado}" method="post">
-            <div class="mb-2">
-                <label for="documento" class="form-label small fw-semibold">Cédula de identidad</label>
-                <input id="documento" name="documento" class="form-control" inputmode="numeric" maxlength="15" required autocomplete="off">
-            </div>
-            <div class="row g-2 mb-2">
-                <div class="col-sm-6">
-                    <label for="nombres" class="form-label small fw-semibold">Nombres</label>
-                    <input id="nombres" name="nombres" class="form-control" maxlength="150" required>
-                </div>
-                <div class="col-sm-6">
-                    <label for="apellidos" class="form-label small fw-semibold">Apellidos</label>
-                    <input id="apellidos" name="apellidos" class="form-control" maxlength="150" required>
-                </div>
-            </div>
-            <div class="mb-3">
-                <label for="correo" class="form-label small fw-semibold">Correo (opcional)</label>
-                <input id="correo" name="correo" type="email" class="form-control" maxlength="150">
-            </div>
-            <button type="submit" class="btn btn-outline-primary w-100">Ingresar en modo de prueba</button>
-        </form>
-    </div>
-
-    <div th:unless="${configuracion.ingresoHabilitado}" class="alert alert-secondary small mt-3">
-        El ingreso al portal todavía no está habilitado.
-    </div>
+    <ul class="small text-muted ps-3">
+        <li>Sus datos personales vienen de la identidad electrónica: no los vuelve a escribir.</li>
+        <li>Con su sesión ve solo sus propias solicitudes.</li>
+    </ul>
 </main>
 <footer th:replace="~{portal/marco :: pie}"></footer>
 </body>

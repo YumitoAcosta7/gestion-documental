@@ -64,6 +64,12 @@ public class PortalController {
         return "portal/ingresar";
     }
 
+    // Simulación del proveedor de identidad (solo con app.portal.identidad=simulada)
+    @GetMapping("/ingresar/simulado")
+    public String identidadSimulada() {
+        return configuracion.isIdentidadSimulada() ? "portal/identidad-simulada" : "redirect:/portal/ingresar";
+    }
+
     // Solo con app.portal.identidad=simulada. Con la identidad del MITIC, el ingreso lo resuelve su proveedor.
     @PostMapping("/ingresar/simulado")
     public String ingresarSimulado(@RequestParam String documento, @RequestParam String nombres, @RequestParam String apellidos,
@@ -77,7 +83,7 @@ public class PortalController {
             sesion = portal.ingresar("SIMULADO", documento, nombres, apellidos, correo, "SIMULADO");
         } catch (IllegalArgumentException e) {
             flash.addFlashAttribute("error", e.getMessage());
-            return "redirect:/portal/ingresar";
+            return "redirect:/portal/ingresar/simulado";
         }
         // Nueva sesión al identificarse (fijación de sesión) y contexto propio del portal
         request.getSession(true);

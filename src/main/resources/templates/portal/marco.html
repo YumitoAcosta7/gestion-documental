@@ -14,7 +14,7 @@
 <!-- Barra superior del portal. Usa ${configuracion} y ${ciudadano} (puede ser null) -->
 <th:block th:fragment="barra">
     <div th:if="${configuracion != null and configuracion.identidadSimulada}" class="franja-simulada" role="note">
-        <i class="bi bi-cone-striped" aria-hidden="true"></i> IDENTIDAD SIMULADA · ambiente de prueba, no presente trámites reales
+        <i class="bi bi-easel" aria-hidden="true"></i> DEMOSTRACIÓN · identidad electrónica y pagos simulados, datos inventados
     </div>
     <th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
     <header class="portal-barra">
