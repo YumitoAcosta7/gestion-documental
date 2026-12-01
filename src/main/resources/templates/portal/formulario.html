@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza(${formulario.tipo.nombre})}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" th:with="t=${formulario.tipo}">
+    <nav class="small mb-2"><a th:href="@{/portal}">Trámites</a> / <span th:text="${t.nombre}"></span></nav>
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+
+    <h1 class="h4 fw-semibold mb-1" th:text="${t.nombre}">Trámite</h1>
+    <p class="text-muted" th:text="${t.descripcion}"></p>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <form th:action="@{/portal/tramites/{c}(c=${t.codigo})}" method="post" enctype="multipart/form-data" class="bg-white border rounded-3 p-4">
+                <h2 class="h6 fw-semibold mb-3">1. Datos</h2>
+                <div class="mb-3" th:each="c : ${formulario.campos}">
+                    <label class="form-label small fw-semibold" th:for="'campo_' + ${c.clave}">
+                        <span th:text="${c.etiqueta}">Dato</span><span th:if="${c.obligatorio}" class="text-danger"> *</span>
+                    </label>
+                    <textarea th:if="${c.largoMaximo > 200}" class="form-control" rows="2" th:id="'campo_' + ${c.clave}" th:name="'campo_' + ${c.clave}"
+                              th:attr="maxlength=${c.largoMaximo}" th:required="${c.obligatorio}"
+                              th:text="${valores != null ? valores.get(c.clave) : ''}"></textarea>
+                    <input th:unless="${c.largoMaximo > 200}" class="form-control" th:id="'campo_' + ${c.clave}" th:name="'campo_' + ${c.clave}"
+                           th:attr="maxlength=${c.largoMaximo}" th:required="${c.obligatorio}"
+                           th:value="${valores != null ? valores.get(c.clave) : ''}">
+                    <div th:if="${c.ayuda}" class="form-text" th:text="${c.ayuda}"></div>
+                </div>
+
+                <h2 class="h6 fw-semibold mt-4 mb-1">2. Documentos</h2>
+                <p class="small text-muted">Un archivo PDF por documento, de hasta 20 MB. Puede escanearlo o fotografiarlo y convertirlo a PDF.</p>
+                <div class="mb-3" th:each="r : ${formulario.requisitos}">
+                    <label class="form-label small fw-semibold" th:for="'requisito_' + ${r.id}">
+                        <span th:text="${r.descripcion}">Requisito</span><span th:if="${r.obligatorio}" class="text-danger"> *</span>
+                    </label>
+                    <input type="file" accept="application/pdf,.pdf" class="form-control" th:id="'requisito_' + ${r.id}"
+                           th:name="'requisito_' + ${r.id}" th:required="${r.obligatorio}">
+                </div>
+
+                <h2 class="h6 fw-semibold mt-4 mb-2">3. Declaración jurada</h2>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="declaracion" name="declaracion" value="true" required>
+                    <label class="form-check-label small" for="declaracion">
+                        Declaro bajo juramento que los datos y documentos presentados son verdaderos y corresponden al inmueble y a la
+                        actividad indicados. Conozco que la falsedad puede dar lugar a la nulidad del trámite y a las sanciones que correspondan.
+                    </label>
+                </div>
+                <p th:if="${t.tieneTasa()}" class="small">
+                    Este trámite tiene una tasa de <strong th:text="${#numbers.formatInteger(t.tasaGuaranies, 1, 'POINT')} + ' Gs.'"></strong>,
+                    que se paga en línea después de presentar la solicitud.
+                </p>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i> Presentar solicitud</button>
+            </form>
+        </div>
+        <aside class="col-lg-4">
+            <div class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">Cómo sigue</h2>
+                <ol class="pasos small">
+                    <li><span class="numero">1</span><span th:text="'Verificación de requisitos (' + ${t.diasAdmision} + ' días hábiles)'">Verificación</span></li>
+                    <li th:each="p : ${formulario.pasos}"><span class="numero" th:text="${p.orden + 1}">2</span>
+                        <span th:text="${p.nombre} + ' (' + ${p.diasHabiles} + ' días hábiles)'">Paso</span></li>
+                    <li><span class="numero" th:text="${#lists.size(formulario.pasos) + 2}">3</span><span>Resultado en PDF con código de verificación</span></li>
+                </ol>
+                <p class="small text-muted mt-2 mb-0">Si falta algo, la oficina le hace una observación y usted la responde desde el portal.</p>
+            </div>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

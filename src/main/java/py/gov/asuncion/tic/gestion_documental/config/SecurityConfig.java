@@ -111,6 +111,8 @@ public class SecurityConfig {
                 // Ver los PDF de las actuaciones (GET) queda para todo usuario con acceso al expediente
                 .requestMatchers(HttpMethod.POST, "/documentos/actuaciones/**", "/documentos/devolver", "/documentos/propio", "/documentos/corregir-ingreso", "/documentos/anular")
                     .hasAuthority(Accion.REGISTRAR_ACTUACION.autoridad())
+                // Solicitudes del portal: el ámbito y el rol por dependencia los controla TramiteInternoService
+                .requestMatchers("/tramites", "/tramites/**").hasAuthority(Accion.REGISTRAR_ACTUACION.autoridad())
                 .anyRequest().authenticated()
             )
             

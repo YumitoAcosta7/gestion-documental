@@ -59,6 +59,7 @@ Todos los PDF, incluidos los históricos, están en `app.upload.dir`. Los archiv
 | `V15__organigrama_concurrente_y_receptora.sql` | Auditoría M3 y M4. Serializa los cambios del organigrama (bloqueo transaccional en el trigger de `ruta`) y exige la dependencia receptora en todo pase y devolución |
 | `V16__rendimiento_organigrama_y_bandejas.sql` | Auditoría B1 y B2. Versión del organigrama, que permite a la aplicación tenerlo en memoria hasta que cambie, e índices de bandejas y ámbito |
 | `V22__buscador_trigramas.sql` | Instala `pg_trgm`, si el rol puede, y crea índices de trigramas para buscar texto en CUTI, asunto, números y ubicación. Si no puede instalarla, avisa y no falla |
+| `V30__portal_tramites.sql` | **Piloto** (rama `feature/piloto-portal-tramites`). Trámites mapeados y portal del contribuyente: catálogo (`tipos_tramite`, `pasos_tramite`, `requisitos_tramite`, `campos_tramite`), `ciudadanos`, `solicitudes_tramite` y sus datos, adjuntos, pagos, informes, documentos emitidos y la bitácora `eventos_solicitud` (inmutable con `fn_bitacora_inmutable` de la V14). Carga el informe de uso de suelo **sin publicarlo**. Ver `docs/diseno-piloto-portal-tramites.md` |
 | `V21__legajo_salida.sql` | Legajo de la salida: qué informes y memos del expediente componen la respuesta remitida |
 | `V20__indice_actuacion_padre.sql` | Índice de `actuacion_padre_id`, que vincula cada respuesta con su pedido de informe |
 | `V19__indice_finalizados.sql` | Índice del historial de finalizados (los 50 más recientes, ordenados por fecha de salida) |
@@ -325,6 +326,18 @@ Requieren aplicar antes `db/migraciones/V2__mejoras_operativas.sql` (ver §2).
   - se comprueba la firma `%PDF-` del contenido, no solo la extensión;
   - con Apache PDFBox se rechazan los PDF con JavaScript, `/Launch` o contraseña, y los que no se pueden analizar.
 - **Suplencias:** diseño en [docs/diseno-suplencias.md](docs/diseno-suplencias.md), pendiente de decisiones institucionales.
+
+---
+
+## 7 bis. 🌐 PORTAL DEL CONTRIBUYENTE Y TRÁMITES MAPEADOS (piloto)
+
+Diseño, reglas y pendientes externos en [docs/diseno-piloto-portal-tramites.md](docs/diseno-piloto-portal-tramites.md). Código en el paquete `tramite`.
+
+- **Portal** (`/portal`, cadena de seguridad propia `PortalSecurityConfig`): el contribuyente se identifica, presenta la solicitud con datos, PDF y declaración jurada, paga la tasa, responde observaciones, desiste y descarga el resultado. Su sesión se guarda en otro atributo (`PORTAL_CONTEXTO`): no abre el sistema interno.
+- **Mesa virtual y pasos** (`/tramites`, permiso `REGISTRAR_ACTUACION`; ámbito y rol por dependencia en `TramiteInternoService`): admitir (da número de expediente de la serie CUTI de la cabecera), observar, rechazar, cargar el informe del paso y aprobarlo (otro `RESPONSABLE`, nunca quien lo cargó), devolverlo, volver al paso anterior, archivar por falta de respuesta.
+- **Emisión**: al aprobar el último paso, el PDF lleva en cada página el expediente, el código de verificación y un QR. `/verificar/{código}` es público.
+- **Configuración** (`application.properties`): `app.portal.identidad` (`ninguna` por defecto; `simulada` solo en pruebas; `mitic` pendiente), `app.portal.pago` (`ninguno` / `simulado`), `app.portal.url-publica`, `app.portal.max-solicitudes-dia`, `app.tramites.dir` (incluir en los respaldos).
+- **Pruebas**: `PiezasDelPortalTest` (plazos, código, estampado y QR) y `PortalSeguridadTest` (puertas de las dos cadenas).
 
 ---
 

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="es">
+<body>
+<aside th:fragment="lateral" class="lateral" aria-label="Menú principal">
+    <div th:replace="~{fragments/marca :: titulo}"></div>
+    <nav class="lateral-nav">
+        <a th:href="@{/}" class="lateral-item"><i class="bi bi-inbox" aria-hidden="true"></i>Bandeja</a>
+        <a th:href="@{/tramites}" class="lateral-item activo"><i class="bi bi-globe2" aria-hidden="true"></i>Trámites del portal</a>
+        <a sec:authorize="hasAuthority('PERMISO_VER_REPORTES')" th:href="@{/reportes}" class="lateral-item"><i class="bi bi-bar-chart" aria-hidden="true"></i>Reportes</a>
+    </nav>
+    <div class="lateral-pie">
+        <a th:href="@{/cuenta/contrasena}" class="lateral-item"><i class="bi bi-key" aria-hidden="true"></i>Mi contraseña</a>
+        <form th:action="@{/logout}" method="post" class="m-0">
+            <button type="submit" class="lateral-item"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Salir</button>
+        </form>
+    </div>
+</aside>
+</body>
+</html>

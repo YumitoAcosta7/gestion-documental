@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:fragment="cabeza(titulo)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${titulo} + ' · Trámites en línea · Municipalidad de Asunción'">Trámites en línea</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body>
+
+<!-- Barra superior del portal. Usa ${configuracion} y ${ciudadano} (puede ser null) -->
+<th:block th:fragment="barra">
+    <div th:if="${configuracion != null and configuracion.identidadSimulada}" class="franja-simulada" role="note">
+        <i class="bi bi-cone-striped" aria-hidden="true"></i> IDENTIDAD SIMULADA · ambiente de prueba, no presente trámites reales
+    </div>
+    <th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+    <header class="portal-barra">
+        <div class="contenedor">
+            <a th:href="@{/portal}" class="portal-marca">
+                <img th:replace="~{fragments/marca :: escudo}">
+                <span>
+                    <span class="portal-nombre d-block">Trámites en línea</span>
+                    <span class="portal-institucion d-block">Municipalidad de Asunción</span>
+                </span>
+            </a>
+            <div class="portal-usuario">
+                <th:block th:if="${ciudadano != null}">
+                    <span><i class="bi bi-person-circle" aria-hidden="true"></i> <span th:text="${ciudadano.nombre}">Nombre</span></span>
+                    <a th:href="@{/portal/solicitudes}" class="btn btn-sm btn-outline-light">Mis solicitudes</a>
+                    <form th:action="@{/portal/salir}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-link text-decoration-none">Salir</button>
+                    </form>
+                </th:block>
+                <a th:if="${ciudadano == null}" th:href="@{/portal/ingresar}" class="btn btn-sm btn-light">
+                    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Ingresar
+                </a>
+            </div>
+        </div>
+    </header>
+</th:block>
+
+<th:block th:fragment="mensajes">
+    <div th:if="${exito}" class="alert alert-success" role="status"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i><span th:text="${exito}"></span></div>
+    <div th:if="${error}" class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span th:text="${error}"></span></div>
+</th:block>
+
+<footer th:fragment="pie" class="portal-pie">
+    Municipalidad de Asunción · Dirección de Tecnologías de la Información y Comunicación ·
+    <a th:href="@{/verificar}">Verificar un documento</a>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,33 @@
+/* Portal del contribuyente: usa los colores de institucional.css */
+.portal { background-color: var(--gd-fondo); min-height: 100vh; display: flex; flex-direction: column; }
+.portal-barra { background-color: var(--gd-primario); color: #fff; }
+.portal-barra .contenedor { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: .75rem 1rem; max-width: 64rem; margin: 0 auto; }
+.portal-marca { display: flex; align-items: center; gap: .75rem; color: #fff; text-decoration: none; }
+.portal-marca:hover { color: #fff; }
+.portal-marca .escudo { width: 2.5rem; }
+.portal-nombre { font-weight: 600; font-size: 1.05rem; line-height: 1.15; }
+.portal-institucion { font-size: .75rem; color: #CFE3E1; }
+.portal-usuario { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .875rem; }
+.portal-usuario a, .portal-usuario button { color: #fff; }
+.portal-usuario .btn-light { color: var(--gd-primario-oscuro); }
+.portal-principal { flex: 1; width: 100%; max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 2rem; }
+.portal-pie { font-size: .75rem; color: var(--gd-texto-suave); text-align: center; padding: 1rem; border-top: 1px solid var(--gd-borde); background-color: #fff; }
+.franja-simulada { background: repeating-linear-gradient(45deg, #FFF3CD, #FFF3CD 12px, #FFE69C 12px, #FFE69C 24px); color: #5C4400; text-align: center; font-size: .8125rem; padding: .35rem 1rem; font-weight: 600; }
+.tarjeta-tramite { background-color: #fff; border: 1px solid var(--gd-borde); border-radius: 8px; padding: 1.25rem; height: 100%; display: flex; flex-direction: column; }
+.tarjeta-tramite h2 { font-size: 1.05rem; font-weight: 600; }
+.estado { display: inline-block; font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px; background-color: var(--gd-primario-suave); color: var(--gd-primario-oscuro); }
+.estado-OBSERVADA, .estado-PENDIENTE_PAGO { background-color: #FFF3CD; color: #5C4400; }
+.estado-RECHAZADA, .estado-DESISTIDA { background-color: #EEE; color: #444; }
+.estado-FINALIZADA { background-color: #D1E7DD; color: #0A3622; }
+.linea-tiempo { list-style: none; padding-left: 0; margin: 0; border-left: 2px solid var(--gd-borde); }
+.linea-tiempo li { position: relative; padding: 0 0 .9rem 1rem; }
+.linea-tiempo li::before { content: ""; position: absolute; left: -6px; top: .35rem; width: 10px; height: 10px; border-radius: 50%; background-color: var(--gd-primario-medio); }
+.linea-tiempo .fecha { font-size: .75rem; color: var(--gd-texto-suave); }
+.pasos { counter-reset: paso; list-style: none; padding-left: 0; margin: 0; }
+.pasos li { display: flex; gap: .6rem; align-items: baseline; padding: .25rem 0; }
+.pasos li .numero { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; font-weight: 600; background-color: var(--gd-borde); }
+.pasos li.hecho .numero { background-color: var(--gd-primario-medio); color: #fff; }
+.pasos li.actual .numero { background-color: var(--gd-primario); color: #fff; }
+.pasos li.actual { font-weight: 600; }
+.codigo-verificacion { font-family: ui-monospace, Consolas, monospace; font-size: 1.15rem; letter-spacing: .05em; }
+.vencida { color: var(--gd-demora); font-weight: 600; }

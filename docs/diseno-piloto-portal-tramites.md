@@ -1,0 +1,134 @@
+# Piloto: trámites mapeados y portal del contribuyente
+
+Estado: **construido, probado en una base local** (rama `feature/piloto-portal-tramites`, migración V30).
+Falta aplicarlo en la base de pruebas y los pendientes externos del §6. Primer trámite:
+**Informe de uso de suelo para licencia y patente comercial** (en GEO: 9/8/14).
+
+Recorrido verificado de punta a punta (30/11/2026, PostgreSQL local, `ddl-auto=validate`): ingreso con identidad
+simulada → presentación con validación de requisitos y PDF → pago simulado → admisión con expediente
+`DPU-2026-000001` → informe del técnico → el técnico no puede aprobarlo → aprobación del responsable → PDF
+emitido con QR legible → verificación pública. Otro contribuyente recibe 404 sobre una solicitud ajena; la
+bitácora rechaza modificaciones y la base rechaza que apruebe quien cargó el informe.
+
+**Formato del informe**: la marca de emisión ocupa los últimos ~3 cm de cada página. Las plantillas de los
+informes deben dejar ese espacio libre.
+
+## 1. Objetivo
+
+Gestión Documental pasa a ser la herramienta única de la Municipalidad para:
+
+| Hoy | En Gestión Documental |
+|---|---|
+| Documentos internos (este sistema) | Igual que hoy |
+| SSE (expedientes, circulación libre) | Expedientes que circulan por el canal (etapa siguiente) |
+| GEO Expedientes (recorridos fijos) | **Trámites mapeados**: tipo de trámite con pasos ordenados |
+| — | **Portal del contribuyente**: iniciar, pagar, corregir y seguir el trámite desde casa |
+
+El piloto construye los trámites mapeados y el portal con un solo trámite, de punta a punta.
+Lo que se aprenda se reutiliza para el resto: cambia la plantilla de pasos y los requisitos,
+no el código.
+
+Análisis de GEO que respalda el modelo: `simeac-sse/docs/geo-recorridos.md`. En síntesis:
+los recorridos reales son lineales (oficina configurada > 99,9%), con retrocesos y cierres
+anticipados, y la mayor demora es la espera del contribuyente. No hace falta un motor BPMN.
+
+## 2. Modelo
+
+```
+tipos_tramite ──< pasos_tramite        (oficina, plazo en días hábiles, documento que produce)
+      │ ├──< requisitos_tramite        (PDF que el contribuyente adjunta)
+      │ └──< campos_tramite            (datos del formulario)
+      │
+ciudadanos ──< solicitudes_tramite ──< adjuntos_solicitud
+                     ├──< datos_solicitud
+                     ├──< pagos_solicitud
+                     ├──< informes_tramite      (lo que produce cada paso, con aprobación)
+                     ├──< documentos_emitidos   (resultado con código de verificación)
+                     └──< eventos_solicitud     (bitácora inmutable)
+```
+
+### Estados de la solicitud
+
+| Estado | Significa | Quién actúa |
+|---|---|---|
+| `PENDIENTE_PAGO` | Presentada, falta pagar la tasa | Contribuyente |
+| `PRESENTADA` | En la mesa virtual, esperando la verificación de requisitos | Mesa virtual |
+| `OBSERVADA` | Esperando al contribuyente: corregir o completar. **Suspende el plazo** (reemplaza las "casillas de espera" de GEO) | Contribuyente |
+| `EN_TRAMITE` | Admitida, con número de expediente, en el paso `paso_actual` | Oficina del paso |
+| `FINALIZADA` | Con resultado `APROBADO` o `DENEGADO` y documento emitido | — |
+| `RECHAZADA` | No admitida en la mesa (requisitos), con motivo | — |
+| `DESISTIDA` | El contribuyente desistió | — |
+
+GEO no distingue aprobado de denegado (usa "finiquitado" para todo); aquí el resultado es
+obligatorio al finalizar.
+
+### Reglas
+
+- El número de solicitud (`SOL-AAAA-NNNNNN`) se da al presentar. El **número de expediente**
+  se da al admitir y sale de la **misma serie CUTI** de la cabecera de la mesa virtual
+  (`series_cuti`): un expediente del portal y uno de papel nunca repiten número.
+- Cada paso lo trabaja la oficina configurada. Un técnico (`REGISTRAR_ACTUACION` en el ámbito
+  de esa oficina) carga el informe en PDF con el resultado propuesto; lo aprueba un
+  `RESPONSABLE` de esa oficina, **que no puede ser quien lo cargó** (lo garantiza la base).
+- Al aprobar el último paso se emite el documento: el PDF aprobado con una marca en cada
+  página con el número de expediente, el **código de verificación** y un **código QR**.
+- Verificación pública (`/verificar/{código}`): cualquiera comprueba que el documento existe,
+  quién lo emitió y su huella SHA-256, y descarga el original.
+- Plazos en días hábiles (feriados de la tabla `feriados`). La observación suspende el plazo
+  y da al contribuyente `dias_observacion` días hábiles para responder.
+- Al responder una observación, el contribuyente puede reemplazar documentos y **corregir los datos del
+  formulario**. Cambia el valor vigente; la bitácora guarda cada dato con su valor anterior y el nuevo. Un dato
+  obligatorio no se puede vaciar. La huella de la presentación no cambia: identifica lo presentado
+  originalmente, y las correcciones quedan en la bitácora.
+- Retroceso: el responsable puede devolver el expediente al paso anterior, con motivo.
+- Todo queda en `eventos_solicitud`, inmutable por trigger. Lo que ve el contribuyente es un
+  subconjunto (`visible_ciudadano`).
+
+## 3. Portal
+
+- Rutas `/portal/**`, con su **propia cadena de seguridad** y su propio contexto en la sesión:
+  una sesión de contribuyente no abre el sistema interno, y al revés.
+- **Identidad**: `app.portal.identidad`
+  - `ninguna` (por defecto): el portal muestra el catálogo pero no permite ingresar.
+  - `simulada`: formulario de prueba (cédula y nombre). Muestra una franja "IDENTIDAD
+    SIMULADA" en todas las páginas. **Nunca en producción.**
+  - `mitic`: **pendiente**. Falta la documentación técnica de la integración con la identidad
+    electrónica del MITIC (protocolo, datos que devuelve, nivel de verificación, firma
+    electrónica no cualificada).
+- **Pago**: `app.portal.pago`
+  - `ninguno` (por defecto): los trámites con tasa no se pueden presentar por el portal.
+  - `simulado`: pasarela de prueba.
+  - Pasarela real: **pendiente** de su documentación (proveedor, cómo se genera el monto,
+    cómo confirma el pago).
+- Adjuntos: solo PDF, con las mismas validaciones del sistema (tamaño, firma, `%%EOF`, sin
+  JavaScript). Límite de solicitudes por día por contribuyente (`app.portal.max-solicitudes-dia`).
+
+## 4. Interno
+
+- `/tramites`: bandeja de la mesa virtual y de los pasos, según el ámbito del usuario
+  (asignaciones vigentes). Vencidos en rojo.
+- `/tramites/{id}`: detalle, adjuntos, bitácora y acciones: admitir, observar, rechazar,
+  cargar informe, aprobar, devolver informe, retroceder.
+
+## 5. Configuración del trámite piloto (V30)
+
+Cargada por la migración, **a confirmar con la DPU**:
+
+| | Valor provisorio |
+|---|---|
+| Mesa virtual | `DPU-D03-U01` Unidad de Ordenamiento Urbano (en GEO, "DPU-ORDENAMIENTO URBANO") |
+| Paso 1 | Informe técnico de uso de suelo, en `DPU-D03-U01`, 2 días hábiles, emite el resultado |
+| Requisitos | Documento del inmueble (título o constancia catastral) y plano o croquis de ubicación |
+| Datos | Cuenta corriente catastral, dirección del inmueble, actividad comercial prevista |
+| Tasa | Sin tasa (no se sabe si se cobra) |
+| Publicado en el portal | No: se publica cuando la DPU confirme |
+
+## 6. Pendientes externos
+
+1. **DAJ**: validez de la solicitud web con identidad MITIC y declaración jurada; validez del
+   informe emitido con código de verificación y sin firma cualificada; notificación electrónica.
+2. **MITIC**: documentación de la integración (identidad y firma electrónica no cualificada).
+3. **Pasarela de pago**: proveedor y documentación.
+4. **DPU**: requisitos, datos, tasa, oficina de recepción y plazo reales del trámite.
+5. **Infraestructura**: el portal se publica a internet en una instancia aparte de la interna
+   (misma aplicación, solo las rutas `/portal` y `/verificar` expuestas por el proxy).

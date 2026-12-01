@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Mis solicitudes')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal">
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h1 class="h4 fw-semibold m-0">Mis solicitudes</h1>
+        <a th:href="@{/portal}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo trámite</a>
+    </div>
+
+    <div th:if="${#lists.isEmpty(solicitudes)}" class="alert alert-secondary">Todavía no presentó solicitudes.</div>
+
+    <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(solicitudes)}">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+            <tr><th>Solicitud</th><th>Trámite</th><th>Presentada</th><th>Estado</th><th>Expediente</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${solicitudes}">
+                <td class="fw-semibold" th:text="${s.numero}">SOL</td>
+                <td th:text="${s.tipoTramite.nombre}">Trámite</td>
+                <td th:text="${s.fechaPresentacion != null ? #temporals.format(s.fechaPresentacion, 'dd/MM/yyyy') : '-'}">-</td>
+                <td>
+                    <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}">Estado</span>
+                    <span th:if="${s.resultado != null}" class="ms-1 fw-semibold" th:text="${s.resultado}"></span>
+                </td>
+                <td th:text="${s.numeroExpediente != null ? s.numeroExpediente : '-'}">-</td>
+                <td class="text-end"><a th:href="@{/portal/solicitudes/{n}(n=${s.numero})}" class="btn btn-sm btn-outline-primary">Ver</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

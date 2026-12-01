@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${d.solicitud.numero} + ' - Trámites del portal'">Solicitud</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral}"></aside>
+<div class="container-fluid py-3 px-4" th:with="s=${d.solicitud}, a=${d.acciones}">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">
+                <span th:text="${s.numero}"></span>
+                <th:block th:if="${s.numeroExpediente}"> · Expediente <span th:text="${s.numeroExpediente}"></span></th:block>
+            </h1>
+            <div class="cabecera-detalle" th:text="${s.tipoTramite.nombre}"></div>
+        </div>
+        <div class="text-end">
+            <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}">Estado</span>
+            <span th:if="${s.resultado != null}" class="ms-1 fw-semibold" th:text="${s.resultado}"></span>
+            <div th:if="${s.plazoVence != null}" class="small mt-1" th:classappend="${s.vencida()} ? 'vencida'">
+                Vence: <span th:text="${#temporals.format(s.plazoVence, 'dd/MM/yyyy')}"></span>
+                <span th:if="${s.estado.name() == 'OBSERVADA'}">(plazo del contribuyente)</span>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${exito}" class="alert alert-success small" role="status" th:text="${exito}"></div>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
+    <a th:href="@{/tramites}" class="small d-inline-block mb-3"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la bandeja</a>
+
+    <div class="row g-3">
+        <div class="col-xl-7">
+            <!-- Acciones -->
+            <section class="bg-white border rounded-3 p-3 mb-3"
+                     th:if="${a.admitir or a.observar or a.rechazar or a.cargarInforme or a.aprobar or a.devolverInforme or a.retroceder or a.archivarSinRespuesta}">
+                <h2 class="h6 fw-semibold">Acciones</h2>
+
+                <div th:if="${a.admitir}" class="mb-3">
+                    <p class="small mb-2">Verifique los datos y los documentos. Si están completos, admita la solicitud: recibe número de expediente y pasa al primer paso.</p>
+                    <form th:action="@{/tramites/{id}/admitir(id=${s.id})}" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2-circle" aria-hidden="true"></i> Admitir</button>
+                    </form>
+                </div>
+
+                <div th:if="${d.propuesto.present}" class="border rounded-3 p-2 mb-3 small" th:with="i=${d.propuesto.get()}">
+                    <div class="fw-semibold mb-1">Informe esperando aprobación</div>
+                    <div>Propone: <strong th:text="${i.resultadoPropuesto}"></strong> · Cargado por <span th:text="${d.usuarios.get(i.cargadoPorId)}"></span>
+                        el <span th:text="${#temporals.format(i.fechaCarga, 'dd/MM/yyyy HH:mm')}"></span></div>
+                    <div class="text-muted" th:text="${i.resumen}"></div>
+                    <a th:href="@{/tramites/{id}/informes/{i}(id=${s.id},i=${i.id})}" target="_blank" rel="noopener">Ver el PDF</a>
+                    <div class="d-flex gap-2 mt-2 flex-wrap">
+                        <form th:if="${a.aprobar}" th:action="@{/tramites/{id}/aprobar(id=${s.id})}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-patch-check" aria-hidden="true"></i> Aprobar</button>
+                        </form>
+                        <span th:if="${a.devolverInforme and !a.aprobar}" class="text-muted">Usted cargó este informe: lo aprueba otro responsable.</span>
+                    </div>
+                    <details th:if="${a.devolverInforme}" class="mt-2">
+                        <summary>Devolver para corregir</summary>
+                        <form th:action="@{/tramites/{id}/devolver-informe(id=${s.id})}" method="post" class="mt-2">
+                            <textarea name="motivo" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required placeholder="Qué hay que corregir"></textarea>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Devolver</button>
+                        </form>
+                    </details>
+                </div>
+
+                <details th:if="${a.cargarInforme}" class="mb-3" open>
+                    <summary class="small fw-semibold">Cargar el informe del paso</summary>
+                    <form th:action="@{/tramites/{id}/informe(id=${s.id})}" method="post" enctype="multipart/form-data" class="mt-2 small">
+                        <div class="mb-2">
+                            <label class="form-label" for="archivo">Informe firmado (PDF). Deje libres los últimos 3 cm de cada página: ahí va la marca de emisión.</label>
+                            <input type="file" id="archivo" name="archivo" accept="application/pdf,.pdf" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="mb-2">
+                            <span class="form-label d-block">Resultado que propone</span>
+                            <div class="form-check form-check-inline" th:each="r : ${resultados}">
+                                <input class="form-check-input" type="radio" name="resultado" th:id="'res_' + ${r}" th:value="${r}" required>
+                                <label class="form-check-label" th:for="'res_' + ${r}" th:text="${r}"></label>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label" for="resumen">Resumen</label>
+                            <textarea id="resumen" name="resumen" class="form-control form-control-sm" rows="2" minlength="10" maxlength="2000" required></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Cargar informe</button>
+                    </form>
+                </details>
+
+                <details th:if="${a.observar}" class="mb-2">
+                    <summary class="small">Observar (pedir al contribuyente que corrija o complete)</summary>
+                    <form th:action="@{/tramites/{id}/observar(id=${s.id})}" method="post" class="mt-2">
+                        <textarea name="motivo" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required
+                                  placeholder="Qué tiene que corregir o presentar. El contribuyente lo ve tal cual."></textarea>
+                        <button type="submit" class="btn btn-outline-primary btn-sm"
+                                th:text="'Enviar observación (plazo: ' + ${s.tipoTramite.diasObservacion} + ' días hábiles)'">Enviar observación</button>
+                    </form>
+                </details>
+
+                <details th:if="${a.rechazar}" class="mb-2">
+                    <summary class="small">No admitir</summary>
+                    <form th:action="@{/tramites/{id}/rechazar(id=${s.id})}" method="post" class="mt-2">
+                        <textarea name="motivo" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required placeholder="Motivo. El contribuyente lo ve tal cual."></textarea>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">No admitir</button>
+                    </form>
+                </details>
+
+                <details th:if="${a.retroceder}" class="mb-2">
+                    <summary class="small">Volver al paso anterior</summary>
+                    <form th:action="@{/tramites/{id}/retroceder(id=${s.id})}" method="post" class="mt-2">
+                        <textarea name="motivo" class="form-control form-control-sm mb-2" rows="2" minlength="10" maxlength="2000" required></textarea>
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Volver al paso anterior</button>
+                    </form>
+                </details>
+
+                <form th:if="${a.archivarSinRespuesta}" th:action="@{/tramites/{id}/archivar(id=${s.id})}" method="post" class="m-0">
+                    <p class="small mb-2">El contribuyente no respondió la observación dentro del plazo.</p>
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Archivar por falta de respuesta</button>
+                </form>
+            </section>
+
+            <div th:if="${s.estado.name() == 'OBSERVADA'}" class="alert alert-warning small">
+                <strong>Observación enviada:</strong> <span th:text="${s.observacion}"></span>
+            </div>
+
+            <section class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Datos presentados</h2>
+                <dl class="row small mb-2">
+                    <dt class="col-sm-4">Contribuyente</dt>
+                    <dd class="col-sm-8" th:text="${s.ciudadano.nombreCompleto} + ' · C.I. ' + ${s.ciudadano.documentoIdentidad} + ' · identidad ' + ${s.ciudadano.proveedorIdentidad}"></dd>
+                    <dt class="col-sm-4" th:if="${s.ciudadano.correo}">Correo</dt>
+                    <dd class="col-sm-8" th:if="${s.ciudadano.correo}" th:text="${s.ciudadano.correo}"></dd>
+                    <th:block th:each="x : ${d.datos}">
+                        <dt class="col-sm-4" th:text="${x.etiqueta}"></dt>
+                        <dd class="col-sm-8" th:text="${x.valor}"></dd>
+                    </th:block>
+                    <dt class="col-sm-4">Presentada</dt>
+                    <dd class="col-sm-8" th:text="${s.fechaPresentacion != null ? #temporals.format(s.fechaPresentacion, 'dd/MM/yyyy HH:mm') : '-'}"></dd>
+                    <dt class="col-sm-4">Huella</dt>
+                    <dd class="col-sm-8"><code class="text-break" th:text="${s.huellaPresentacion}"></code></dd>
+                </dl>
+                <h3 class="h6 fw-semibold">Documentos del contribuyente</h3>
+                <ul class="small mb-0">
+                    <li th:each="x : ${d.adjuntos}" th:classappend="${!x.vigente} ? 'text-muted'">
+                        <a th:href="@{/tramites/{id}/adjuntos/{a}(id=${s.id},a=${x.id})}" target="_blank" rel="noopener" th:text="${x.nombreOriginal}"></a>
+                        <span th:text="' · ' + (${x.requisitoId != null} ? ${d.requisitos.get(x.requisitoId)} : 'documento adicional')"></span>
+                        <span th:if="${!x.vigente}">(reemplazado)</span>
+                    </li>
+                </ul>
+            </section>
+
+            <section th:if="${!#lists.isEmpty(d.informes)}" class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Informes</h2>
+                <table class="table table-sm small mb-0">
+                    <thead><tr><th>Paso</th><th>Propone</th><th>Estado</th><th>Cargó</th><th>Revisó</th><th></th></tr></thead>
+                    <tbody>
+                    <tr th:each="i : ${d.informes}">
+                        <td th:text="${i.pasoOrden}"></td>
+                        <td th:text="${i.resultadoPropuesto}"></td>
+                        <td><span th:text="${i.estado}"></span><div th:if="${i.motivoDevolucion}" class="text-muted" th:text="${i.motivoDevolucion}"></div></td>
+                        <td th:text="${d.usuarios.get(i.cargadoPorId)}"></td>
+                        <td th:text="${i.revisadoPorId != null ? d.usuarios.get(i.revisadoPorId) : '-'}"></td>
+                        <td><a th:href="@{/tramites/{id}/informes/{i}(id=${s.id},i=${i.id})}" target="_blank" rel="noopener">PDF</a></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section th:if="${d.emitido.present}" class="bg-white border border-success rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Documento emitido</h2>
+                <p class="small mb-1">Código de verificación <span class="codigo-verificacion" th:text="${d.emitido.get().codigoVerificacion}"></span></p>
+                <a th:href="@{/tramites/{id}/emitido(id=${s.id})}" target="_blank" rel="noopener" class="small">Ver el documento emitido</a>
+            </section>
+        </div>
+
+        <div class="col-xl-5">
+            <section class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Recorrido</h2>
+                <ol class="pasos small">
+                    <li th:classappend="${s.pasoActual != null or s.estado.name() == 'FINALIZADA'} ? 'hecho' : (${s.estado.name() == 'PRESENTADA'} ? 'actual')">
+                        <span class="numero">0</span>
+                        <span>Mesa virtual: <span th:text="${d.dependencias.get(s.tipoTramite.dependenciaRecepcionId)}"></span></span></li>
+                    <li th:each="p : ${d.pasos}"
+                        th:classappend="${s.estado.name() == 'FINALIZADA' or (s.pasoActual != null and p.orden < s.pasoActual)} ? 'hecho' : (${s.pasoActual != null and p.orden == s.pasoActual} ? 'actual')">
+                        <span class="numero" th:text="${p.orden}">1</span>
+                        <span th:text="${p.nombre} + ' · ' + ${d.dependencias.get(p.dependenciaId)} + ' · ' + ${p.diasHabiles} + ' días hábiles'"></span></li>
+                </ol>
+            </section>
+            <section class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">Bitácora</h2>
+                <ol class="linea-tiempo">
+                    <li th:each="e : ${d.eventos}">
+                        <div class="fecha">
+                            <span th:text="${#temporals.format(e.fechaHora, 'dd/MM/yyyy HH:mm')}"></span> ·
+                            <span th:text="${e.actor}"></span><span th:if="${e.dependencia}" th:text="' · ' + ${e.dependencia}"></span>
+                            <span th:unless="${e.visibleCiudadano}" class="badge bg-light text-dark border">interno</span>
+                        </div>
+                        <div class="small" th:text="${e.detalle}"></div>
+                    </li>
+                </ol>
+            </section>
+        </div>
+    </div>
+</div>
+</body>
+</html>
