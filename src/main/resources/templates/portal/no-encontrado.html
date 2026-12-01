@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('No disponible')}"></head>
+<body class="portal">
+<main class="portal-principal" style="max-width: 32rem;">
+    <div class="bg-white border rounded-3 p-4 text-center">
+        <h1 class="h5 fw-semibold">No disponible</h1>
+        <p class="text-muted">Lo que busca no existe o no tiene acceso.</p>
+        <a th:href="@{/portal}" class="btn btn-outline-primary btn-sm">Ir al inicio</a>
+    </div>
+</main>
+</body>
+</html>

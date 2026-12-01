@@ -6,5 +6,7 @@ public enum RolAsignacion {
     MESA_ENTRADA,
     RESPONSABLE,
     OPERADOR,
-    CONSULTA
+    CONSULTA,
+    AUDITOR,    // auditoría: decisiones por funcionario, actividad de usuarios e inicios de sesión (V31); no tramita
+    CONFIGURADOR // crea y mapea los trámites; publicar exige a otro configurador (V32); no tramita
 }

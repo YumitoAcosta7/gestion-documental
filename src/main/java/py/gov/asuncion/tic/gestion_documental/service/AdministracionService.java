@@ -420,7 +420,9 @@ public class AdministracionService {
     // porque dan acceso a todo lo que pasa por esa cabecera. Cualquier rol de trámite en una mesa de entrada
     // también, aunque sea una unidad: por ella pasa el original de toda su dirección (auditoría A5)
     boolean esRolPrivilegiado(RolAsignacion rol, Dependencia ambito) {
-        if (rol == RolAsignacion.ADMIN_SISTEMA) {
+        // AUDITOR ve las decisiones de cada funcionario y CONFIGURADOR cambia lo que se exige a los contribuyentes:
+        // cuentas sensibles en cualquier ámbito
+        if (rol == RolAsignacion.ADMIN_SISTEMA || rol == RolAsignacion.AUDITOR || rol == RolAsignacion.CONFIGURADOR) {
             return true;
         }
         if (Boolean.TRUE.equals(ambito.getEsMesaEntrada()) && rol != RolAsignacion.CONSULTA) {

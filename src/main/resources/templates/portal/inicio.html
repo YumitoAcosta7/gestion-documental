@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Inicio')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal">
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+    <div th:if="${param.salida}" class="alert alert-info" role="status">Cerró su sesión en el portal.</div>
+
+    <h1 class="h3 fw-semibold mb-1">Trámites en línea</h1>
+    <p class="text-muted mb-4">Inicie su trámite desde su casa, pague la tasa si corresponde y siga cada paso hasta recibir el resultado.</p>
+
+    <div th:if="${#lists.isEmpty(tramites)}" class="alert alert-secondary">
+        Todavía no hay trámites disponibles en línea. Mientras tanto, preséntelos en la mesa de entrada de la Municipalidad.
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6" th:each="t : ${tramites}">
+            <article class="tarjeta-tramite">
+                <h2 th:text="${t.nombre}">Trámite</h2>
+                <p class="small text-muted flex-grow-1" th:text="${t.descripcion}">Descripción</p>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="small" th:text="${t.tieneTasa()} ? 'Tasa: ' + ${#numbers.formatInteger(t.tasaGuaranies, 1, 'POINT')} + ' Gs.' : 'Sin costo'">Sin costo</span>
+                    <a th:href="@{/portal/tramites/{c}(c=${t.familia})}" class="btn btn-primary btn-sm">Iniciar</a>
+                </div>
+            </article>
+        </div>
+    </div>
+
+    <section class="mt-5">
+        <h2 class="h6 fw-semibold">¿Recibió un documento de la Municipalidad?</h2>
+        <p class="small text-muted mb-2">Compruebe que es auténtico con el código de verificación impreso al pie o escaneando el código QR.</p>
+        <form th:action="@{/verificar}" method="get" class="d-flex gap-2" style="max-width: 28rem;">
+            <label for="codigo" class="visually-hidden">Código de verificación</label>
+            <input id="codigo" name="codigo" class="form-control" placeholder="XXXX-XXXX-XXXX" maxlength="20" required>
+            <button type="submit" class="btn btn-outline-primary">Verificar</button>
+        </form>
+    </section>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

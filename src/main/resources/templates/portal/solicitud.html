@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza(${d.solicitud.numero})}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" th:with="s=${d.solicitud}">
+    <nav class="small mb-2"><a th:href="@{/portal/solicitudes}">Mis solicitudes</a> / <span th:text="${s.numero}"></span></nav>
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="h4 fw-semibold mb-1" th:text="${s.tipoTramite.nombre}">Trámite</h1>
+            <div class="small text-muted">
+                Solicitud <strong th:text="${s.numero}"></strong>
+                <th:block th:if="${s.numeroExpediente}"> · Expediente <strong th:text="${s.numeroExpediente}"></strong></th:block>
+            </div>
+        </div>
+        <div class="text-end">
+            <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}">Estado</span>
+            <div th:if="${s.plazoVence != null}" class="small mt-1">
+                <span th:text="${s.estado.name() == 'OBSERVADA' or s.estado.name() == 'PENDIENTE_PAGO'} ? 'Usted tiene hasta el ' : 'Plazo de la oficina: '"></span>
+                <strong th:text="${#temporals.format(s.plazoVence, 'dd/MM/yyyy')}"></strong>
+            </div>
+            <div th:if="${estimacion != null}" class="small mt-1">
+                Culminación estimada: <strong th:text="${#temporals.format(estimacion.segunPlazos, 'dd/MM/yyyy')}"></strong>
+                <div th:if="${estimacion.segunTiemposReales != null}" class="text-muted">
+                    Según lo que tardan hoy los trámites:
+                    <strong th:text="${#temporals.format(estimacion.segunTiemposReales, 'dd/MM/yyyy')}"></strong>
+                </div>
+            </div>
+            <div th:if="${s.estado.name() == 'OBSERVADA'}" class="small mt-1 text-muted">La culminación depende de su respuesta.</div>
+        </div>
+    </div>
+
+    <!-- Resultado -->
+    <div th:if="${d.emitido.present}" class="alert" th:classappend="${s.resultado != null and s.resultado.name() == 'APROBADO'} ? 'alert-success' : 'alert-warning'">
+        <h2 class="h6 fw-semibold">Trámite finalizado: <span th:text="${s.resultado}"></span></h2>
+        <p class="mb-2 small">El documento tiene el código de verificación
+            <span class="codigo-verificacion" th:text="${d.emitido.get().codigoVerificacion}"></span>, con el que cualquiera puede comprobar su autenticidad.</p>
+        <a th:href="@{/portal/solicitudes/{n}/resultado(n=${s.numero})}" class="btn btn-primary btn-sm" target="_blank" rel="noopener">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Descargar el documento</a>
+    </div>
+
+    <div th:if="${s.estado.name() == 'RECHAZADA'}" class="alert alert-secondary">
+        <strong>La solicitud no fue admitida.</strong> <span th:text="${s.observacion}"></span>
+        <div class="small mt-1">Puede presentar una nueva solicitud con la documentación corregida.</div>
+    </div>
+
+    <!-- Pago pendiente -->
+    <div th:if="${s.estado.name() == 'PENDIENTE_PAGO'}" class="alert alert-warning">
+        <p class="mb-2">Para que se verifique la solicitud, pague la tasa de
+            <strong th:text="${#numbers.formatInteger(s.tipoTramite.tasaGuaranies, 1, 'POINT')} + ' Gs.'"></strong></p>
+        <form th:action="@{/portal/solicitudes/{n}/pagar(n=${s.numero})}" method="post" class="m-0">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-credit-card" aria-hidden="true"></i> Pagar en línea</button>
+        </form>
+    </div>
+
+    <!-- Observación -->
+    <div th:if="${s.estado.name() == 'OBSERVADA'}" class="border border-warning rounded-3 bg-white p-3 mb-3">
+        <h2 class="h6 fw-semibold"><i class="bi bi-chat-left-text" aria-hidden="true"></i> La oficina le hizo una observación</h2>
+        <p class="mb-3" th:text="${s.observacion}">Observación</p>
+        <form th:action="@{/portal/solicitudes/{n}/responder(n=${s.numero})}" method="post" enctype="multipart/form-data">
+            <div class="mb-2">
+                <label for="comentario" class="form-label small fw-semibold">Su respuesta *</label>
+                <textarea id="comentario" name="comentario" class="form-control" rows="3" maxlength="2000" required></textarea>
+            </div>
+            <details class="mb-3" th:if="${!#lists.isEmpty(d.campos)}">
+                <summary class="small">Corregir los datos presentados</summary>
+                <p class="small text-muted mt-2 mb-2">Cambie solo lo que corresponda. Los valores anteriores quedan registrados en el historial.</p>
+                <div class="mb-2" th:each="c : ${d.campos}">
+                    <label class="form-label small" th:for="'campo_' + ${c.clave}">
+                        <span th:text="${c.etiqueta}">Dato</span><span th:if="${c.obligatorio}" class="text-danger"> *</span>
+                    </label>
+                    <input class="form-control form-control-sm" th:id="'campo_' + ${c.clave}" th:name="'campo_' + ${c.clave}"
+                           th:attr="maxlength=${c.largoMaximo}" th:required="${c.obligatorio}"
+                           th:value="${d.valores.get(c.clave)}">
+                </div>
+            </details>
+            <p class="small text-muted mb-1">Si corresponde, reemplace los documentos observados:</p>
+            <div class="mb-2" th:each="r : ${d.requisitos}">
+                <label class="form-label small" th:for="'reemplazo_' + ${r.id}" th:text="${r.descripcion}"></label>
+                <input type="file" accept="application/pdf,.pdf" class="form-control form-control-sm" th:id="'reemplazo_' + ${r.id}" th:name="'reemplazo_' + ${r.id}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small" for="adicional">Otro documento</label>
+                <input type="file" accept="application/pdf,.pdf" class="form-control form-control-sm" id="adicional" name="adicional">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Enviar respuesta</button>
+        </form>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <section class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Historial</h2>
+                <ol class="linea-tiempo">
+                    <li th:each="e : ${d.eventos}">
+                        <div class="fecha" th:text="${#temporals.format(e.fechaHora, 'dd/MM/yyyy HH:mm')} + ' · ' + ${e.actorTipo == 'CIUDADANO' ? 'Usted' : (e.dependencia != null ? e.dependencia : 'Municipalidad')}"></div>
+                        <div class="small text-break" th:text="${e.detalle}"></div>
+                    </li>
+                </ol>
+            </section>
+            <section class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">Datos presentados</h2>
+                <dl class="row small mb-0">
+                    <th:block th:each="x : ${d.datos}">
+                        <dt class="col-sm-5" th:text="${x.etiqueta}"></dt>
+                        <dd class="col-sm-7" th:text="${x.valor}"></dd>
+                    </th:block>
+                </dl>
+                <h3 class="h6 fw-semibold mt-3">Documentos</h3>
+                <ul class="small mb-0">
+                    <li th:each="a : ${d.adjuntos}" th:classappend="${!a.vigente} ? 'text-muted'">
+                        <a th:href="@{/portal/solicitudes/{n}/adjuntos/{id}(n=${s.numero},id=${a.id})}" target="_blank" rel="noopener" th:text="${a.nombreOriginal}"></a>
+                        <span th:if="${!a.vigente}">(reemplazado)</span>
+                    </li>
+                </ul>
+                <p class="small text-muted mt-2 mb-0">Huella de la presentación: <code th:text="${s.huellaPresentacion}"></code></p>
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="bg-white border rounded-3 p-3 mb-3">
+                <h2 class="h6 fw-semibold">Recorrido</h2>
+                <ol class="pasos small">
+                    <li th:classappend="${s.pasoActual != null or s.estado.name() == 'FINALIZADA'} ? 'hecho' : (${s.estado.name() == 'PRESENTADA' or s.estado.name() == 'OBSERVADA'} ? 'actual')">
+                        <span class="numero">1</span><span>Verificación de requisitos</span></li>
+                    <li th:each="p : ${d.pasos}"
+                        th:classappend="${s.estado.name() == 'FINALIZADA' or (s.pasoActual != null and p.orden < s.pasoActual)} ? 'hecho' : (${s.pasoActual != null and p.orden == s.pasoActual} ? 'actual')">
+                        <span class="numero" th:text="${p.orden + 1}">2</span><span th:text="${p.nombre}">Paso</span></li>
+                    <li th:classappend="${s.estado.name() == 'FINALIZADA'} ? 'hecho'">
+                        <span class="numero" th:text="${#lists.size(d.pasos) + 2}">3</span><span>Resultado</span></li>
+                </ol>
+            </section>
+            <details th:if="${s.estado.esAbierta()}" class="bg-white border rounded-3 p-3">
+                <summary class="small">Desistir de la solicitud</summary>
+                <form th:action="@{/portal/solicitudes/{n}/desistir(n=${s.numero})}" method="post" class="mt-2">
+                    <label for="motivo" class="form-label small">Motivo (opcional)</label>
+                    <input id="motivo" name="motivo" class="form-control form-control-sm mb-2" maxlength="500">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Desistir definitivamente</button>
+                </form>
+            </details>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

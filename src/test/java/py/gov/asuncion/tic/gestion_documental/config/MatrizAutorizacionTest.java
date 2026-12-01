@@ -61,7 +61,7 @@ class MatrizAutorizacionTest {
             "consulta", EnumSet.noneOf(Accion.class),
             "operador", EnumSet.of(Accion.REGISTRAR_ACTUACION),
             "responsable", EnumSet.of(Accion.REGISTRAR_ACTUACION, Accion.DERIVAR, Accion.VER_AUDITORIA, Accion.VER_REPORTES, Accion.GESTIONAR_ARCHIVO),
-            "mesa", EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA)),
+            "mesa", EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA, Accion.VER_DECISIONES)),
             "admin", EnumSet.of(Accion.ADMINISTRAR_SISTEMA));
 
     // Endpoint protegido -> acciones que lo habilitan (cualquiera de ellas)

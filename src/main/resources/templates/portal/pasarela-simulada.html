@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Pago simulado')}"></head>
+<body class="portal">
+<div class="franja-simulada" role="note">PASARELA DE PAGO SIMULADA · no se cobra nada</div>
+<main class="portal-principal" style="max-width: 28rem;">
+    <div class="bg-white border rounded-3 p-4 text-center">
+        <h1 class="h5 fw-semibold">Pasarela de pago (prueba)</h1>
+        <p class="mb-1">Monto a pagar</p>
+        <p class="h3 fw-semibold" th:text="${#numbers.formatInteger(pago.montoGuaranies, 1, 'POINT')} + ' Gs.'">0 Gs.</p>
+        <p class="small text-muted">Referencia <code th:text="${pago.referencia}"></code></p>
+        <form th:action="@{/portal/pasarela-simulada/{r}(r=${pago.referencia})}" method="post" class="d-flex gap-2 justify-content-center">
+            <button type="submit" name="accion" value="pagar" class="btn btn-primary">Pagar</button>
+            <button type="submit" name="accion" value="cancelar" class="btn btn-outline-secondary">Cancelar</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

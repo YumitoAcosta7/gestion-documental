@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trámites del portal - Gestión Documental</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('bandeja')}"></aside>
+<div class="container-fluid py-3 px-4">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">Trámites del portal</h1>
+            <div class="cabecera-detalle">Solicitudes presentadas en línea por los contribuyentes, en las dependencias por las que usted actúa.</div>
+        </div>
+        <span class="small fw-semibold" th:text="${usuario.username}">usuario</span>
+    </div>
+
+    <ul class="nav nav-pills gap-2 mb-3 small">
+        <li class="nav-item" th:each="b : ${bandejas}">
+            <a th:href="@{/tramites(bandeja=${b.name()})}" th:class="${'nav-link py-1 px-3 rounded-pill ' + (b == bandejaActual ? 'active' : 'border')}">
+                <span th:text="${b.titulo}">Bandeja</span>
+                <span th:if="${contadores.containsKey(b)}" class="badge bg-light text-dark ms-1" th:text="${contadores.get(b)}">0</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a th:href="@{/tramites(bandeja='CONSULTAS')}" th:class="${'nav-link py-1 px-3 rounded-pill ' + (consultas != null ? 'active' : 'border')}">
+                Consultas recibidas
+                <span th:if="${consultasPendientes > 0}" class="badge bg-warning text-dark ms-1" th:text="${consultasPendientes}">0</span>
+            </a>
+        </li>
+        <li class="nav-item ms-auto">
+            <a th:href="@{/tramites/presencial}" class="btn btn-outline-primary btn-sm rounded-pill"><i class="bi bi-person-plus" aria-hidden="true"></i> Atender en ventanilla</a>
+        </li>
+    </ul>
+
+    <th:block th:if="${consultas != null}">
+        <p class="small text-muted">Otras oficinas piden la opinión de la suya sobre un expediente. El expediente no avanza hasta que respondan.</p>
+        <div th:if="${#lists.isEmpty(consultas)}" class="alert alert-secondary small">No hay consultas pendientes.</div>
+        <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(consultas)}">
+            <table class="table table-hover align-middle mb-0 small">
+                <thead class="table-light"><tr><th>Expediente</th><th>Trámite</th><th>Consulta</th><th>Pregunta</th><th>Desde</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${consultas}">
+                    <td><a th:href="@{/tramites/{id}(id=${c.solicitud.id})} + '#consultas'" class="fw-semibold" th:text="${c.solicitud.numeroExpediente}">EXP</a></td>
+                    <td th:text="${c.solicitud.tipoTramite.nombre}"></td>
+                    <td th:text="${c.origen}"></td>
+                    <td th:text="${c.consulta.pregunta}"></td>
+                    <td class="text-nowrap" th:text="${#temporals.format(c.consulta.fechaSolicitud, 'dd/MM/yyyy')}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <div th:if="${consultas == null and #lists.isEmpty(filas)}" class="alert alert-secondary small">No hay solicitudes en esta bandeja.</div>
+
+    <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(filas)}">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+            <tr><th>Solicitud</th><th>Expediente</th><th>Trámite</th><th>Contribuyente</th><th>Paso</th><th>Oficina</th><th>Vence</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${filas}" th:with="s=${f.solicitud}">
+                <td><a th:href="@{/tramites/{id}(id=${s.id})}" class="fw-semibold" th:text="${s.numero}">SOL</a></td>
+                <td th:text="${s.numeroExpediente != null ? s.numeroExpediente : '-'}">-</td>
+                <td th:text="${s.tipoTramite.nombre}">Trámite</td>
+                <td th:text="${s.ciudadano.nombreCompleto} + ' · C.I. ' + ${s.ciudadano.documentoIdentidad}">Contribuyente</td>
+                <td th:text="${f.paso}">Paso</td>
+                <td th:text="${f.oficina}">Oficina</td>
+                <td th:classappend="${s.vencida()} ? 'vencida'"
+                    th:text="${s.plazoVence != null ? #temporals.format(s.plazoVence, 'dd/MM/yyyy') : '-'}">-</td>
+                <td>
+                    <span th:class="'estado estado-' + ${s.estado}" th:text="${s.estado.descripcion}">Estado</span>
+                    <span th:if="${s.resultado != null}" class="ms-1 fw-semibold" th:text="${s.resultado}"></span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>

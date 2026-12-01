@@ -1,0 +1,46 @@
+# =====================================================================
+# Demostración con Docker: base PostgreSQL propia + la aplicación en perfil "demo".
+# Todo inventado y descartable: la base se recrea en cada arranque de la aplicación.
+#
+#   cd demo
+#   docker compose -f docker-compose.demo.yml up --build
+#   → http://localhost:8080/portal   (y http://localhost:8080 para los funcionarios)
+#
+# Para apagar y borrar todo: docker compose -f docker-compose.demo.yml down -v
+# Nunca apuntarla a una base real: GuardaDemo exige que la base se llame con "demo".
+# =====================================================================
+name: gestion-documental-demo
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gestion_documental_demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      TZ: America/Asuncion
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d gestion_documental_demo"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/demo/
+      DEMO_DB_URL: jdbc:postgresql://db:5432/gestion_documental_demo
+      DEMO_DB_USUARIO: demo
+      DEMO_DB_CLAVE: demo
+      DEMO_DATOS: file:/demo/datos-demo.sql
+      DEMO_CARPETA: /var/lib/gestion-documental/pdf
+      DEMO_URL_PUBLICA: ${DEMO_URL_PUBLICA:-http://localhost:8080}
+      TZ: America/Asuncion
+    volumes:
+      - ./:/demo:ro
+    ports:
+      - "${DEMO_PUERTO:-8080}:8080"

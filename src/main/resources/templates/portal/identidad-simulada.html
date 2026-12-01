@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Identidad electrónica (simulación)')}"></head>
+<body class="portal">
+<div class="franja-simulada" role="note">SIMULACIÓN · en la herramienta real este paso lo hace la identidad electrónica del MITIC</div>
+<main class="portal-principal" style="max-width: 30rem;">
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+    <div class="bg-white border rounded-3 p-4">
+        <h1 class="h5 fw-semibold mb-1"><i class="bi bi-person-badge" aria-hidden="true"></i> Identidad electrónica</h1>
+        <p class="small text-muted mb-3">
+            Simulación del ingreso. En producción, la persona se identifica en el sistema del MITIC y vuelve al portal
+            con su cédula y su nombre ya verificados. Aquí se escriben a mano, solo para la demostración.
+        </p>
+        <form th:action="@{/portal/ingresar/simulado}" method="post">
+            <div class="mb-2">
+                <label for="documento" class="form-label small fw-semibold">Cédula de identidad</label>
+                <input id="documento" name="documento" class="form-control" inputmode="numeric" maxlength="15" required autocomplete="off" autofocus>
+            </div>
+            <div class="row g-2 mb-2">
+                <div class="col-sm-6">
+                    <label for="nombres" class="form-label small fw-semibold">Nombres</label>
+                    <input id="nombres" name="nombres" class="form-control" maxlength="150" required>
+                </div>
+                <div class="col-sm-6">
+                    <label for="apellidos" class="form-label small fw-semibold">Apellidos</label>
+                    <input id="apellidos" name="apellidos" class="form-control" maxlength="150" required>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="correo" class="form-label small fw-semibold">Correo (opcional)</label>
+                <input id="correo" name="correo" type="email" class="form-control" maxlength="150">
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Confirmar identidad y volver al portal</button>
+        </form>
+        <a th:href="@{/portal/ingresar}" class="d-block text-center small mt-2">Cancelar</a>
+    </div>
+</main>
+</body>
+</html>

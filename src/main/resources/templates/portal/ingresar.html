@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Ingresar')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" style="max-width: 32rem;">
+    <th:block th:replace="~{portal/marco :: mensajes}"></th:block>
+    <h1 class="h4 fw-semibold mb-3">Ingresar</h1>
+
+    <div class="bg-white border rounded-3 p-4 mb-3">
+        <p class="mb-3">Para presentar y seguir sus trámites, identifíquese con su <strong>identidad electrónica</strong>.
+            No necesita crear una cuenta ni una contraseña nueva.</p>
+        <a th:if="${configuracion.identidadSimulada}" th:href="@{/portal/ingresar/simulado}" class="btn btn-primary w-100">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i> Ingresar con Identidad Electrónica
+        </a>
+        <button th:unless="${configuracion.identidadSimulada}" type="button" class="btn btn-primary w-100" disabled>
+            <i class="bi bi-shield-lock" aria-hidden="true"></i> Ingresar con Identidad Electrónica
+        </button>
+        <p th:unless="${configuracion.ingresoHabilitado}" class="small text-muted mt-2 mb-0">
+            En preparación: el ingreso se habilita con la integración de la identidad electrónica del MITIC.</p>
+    </div>
+
+    <ul class="small text-muted ps-3">
+        <li>Sus datos personales vienen de la identidad electrónica: no los vuelve a escribir.</li>
+        <li>Con su sesión ve solo sus propias solicitudes.</li>
+    </ul>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

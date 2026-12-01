@@ -32,8 +32,38 @@ class PoliticaAccesoTest {
 
     @Test
     void mesaDeEntradaHaceTodoElTramiteSinAdministrarElSistema() {
-        assertEquals(EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA)),
+        // Tampoco ve las decisiones por funcionario (rol AUDITOR, V31) ni configura trámites (rol CONFIGURADOR, V32)
+        assertEquals(EnumSet.complementOf(EnumSet.of(Accion.ADMINISTRAR_SISTEMA, Accion.VER_DECISIONES, Accion.CONFIGURAR_TRAMITES)),
                 politica.acciones(usuarioCon(RolAsignacion.MESA_ENTRADA)));
+    }
+
+    @Test
+    void elConfiguradorSoloConfiguraTramites() {
+        // Crea y mapea trámites, pero no tramita expedientes ni ve la auditoría
+        assertEquals(EnumSet.of(Accion.CONFIGURAR_TRAMITES), politica.acciones(usuarioCon(RolAsignacion.CONFIGURADOR)));
+    }
+
+    @Test
+    void soloElConfiguradorConfiguraTramites() {
+        for (RolAsignacion r : RolAsignacion.values()) {
+            if (r != RolAsignacion.CONFIGURADOR) {
+                assertFalse(politica.puede(usuarioCon(r), Accion.CONFIGURAR_TRAMITES), r.name());
+            }
+        }
+    }
+
+    @Test
+    void elAuditorSoloVeLasDecisionesSinTramitar() {
+        assertEquals(EnumSet.of(Accion.VER_DECISIONES), politica.acciones(usuarioCon(RolAsignacion.AUDITOR)));
+    }
+
+    @Test
+    void ningunRolDeTramiteVeLasDecisionesPorFuncionario() {
+        for (RolAsignacion r : RolAsignacion.values()) {
+            if (r != RolAsignacion.AUDITOR) {
+                assertFalse(politica.puede(usuarioCon(r), Accion.VER_DECISIONES), r.name());
+            }
+        }
     }
 
     @Test

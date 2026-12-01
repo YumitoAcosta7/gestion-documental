@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{portal/marco :: cabeza('Verificar un documento')}"></head>
+<body class="portal">
+<th:block th:replace="~{portal/marco :: barra}"></th:block>
+<main class="portal-principal" style="max-width: 40rem;">
+    <h1 class="h4 fw-semibold mb-3">Verificar un documento</h1>
+
+    <th:block th:if="${codigo != null}">
+        <div th:if="${encontrado}" class="border rounded-3 bg-white p-4 mb-3"
+             th:classappend="${integro} ? 'border-success' : 'border-danger'">
+            <p th:if="${integro}" class="text-success fw-semibold mb-2"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Documento auténtico emitido por la Municipalidad de Asunción</p>
+            <p th:unless="${integro}" class="text-danger fw-semibold mb-2"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> El documento está registrado, pero su archivo no pasa el control de integridad. Consulte en la Municipalidad.</p>
+            <dl class="row small mb-3">
+                <dt class="col-sm-4">Código</dt><dd class="col-sm-8 codigo-verificacion" th:text="${doc.codigoVerificacion}"></dd>
+                <dt class="col-sm-4">Trámite</dt><dd class="col-sm-8" th:text="${tramite}"></dd>
+                <dt class="col-sm-4">Expediente</dt><dd class="col-sm-8" th:text="${solicitud.numeroExpediente}"></dd>
+                <dt class="col-sm-4">Resultado</dt><dd class="col-sm-8" th:text="${solicitud.resultado}"></dd>
+                <dt class="col-sm-4">Emitido</dt><dd class="col-sm-8" th:text="${#temporals.format(doc.fechaEmision, 'dd/MM/yyyy HH:mm')}"></dd>
+                <dt class="col-sm-4">Huella SHA-256</dt><dd class="col-sm-8"><code class="text-break" th:text="${doc.sha256}"></code></dd>
+            </dl>
+            <p class="small text-muted">Compare el documento que recibió con el original. Si alguna parte difiere, el documento fue alterado.</p>
+            <a th:href="@{/verificar/{c}/pdf(c=${doc.codigoVerificacion})}" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver el original</a>
+        </div>
+        <div th:unless="${encontrado}" class="alert alert-danger">
+            No existe ningún documento con el código <strong th:text="${codigo}"></strong>. Revise que lo haya escrito bien.
+        </div>
+    </th:block>
+
+    <form th:action="@{/verificar}" method="get" class="d-flex gap-2">
+        <label for="codigo" class="visually-hidden">Código de verificación</label>
+        <input id="codigo" name="codigo" class="form-control" placeholder="XXXX-XXXX-XXXX" maxlength="20" required>
+        <button type="submit" class="btn btn-primary">Verificar</button>
+    </form>
+</main>
+<footer th:replace="~{portal/marco :: pie}"></footer>
+</body>
+</html>

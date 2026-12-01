@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configurar trámites - Gestión Documental</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('configuracion')}"></aside>
+<div class="container-fluid py-3 px-4">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">Configurar trámites</h1>
+            <div class="cabecera-detalle">Cree un trámite, arme su recorrido y su formulario, y publíquelo. Publicar lo aprueba otro configurador.</div>
+        </div>
+        <span class="small fw-semibold" th:text="${usuario.username}">usuario</span>
+    </div>
+    <div th:if="${exito}" class="alert alert-success small" role="status" th:text="${exito}"></div>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
+
+    <ol class="small text-muted mb-3 ps-3">
+        <li><strong>Borrador</strong>: se crea y se edita libremente.</li>
+        <li><strong>En revisión</strong>: quien lo armó lo envía; ya no se edita.</li>
+        <li><strong>Publicado</strong>: otro configurador lo revisa y lo publica en el portal. Para cambiarlo se crea una versión nueva;
+            las solicitudes en curso siguen con la versión con la que empezaron.</li>
+    </ol>
+
+    <details class="bg-white border rounded-3 p-3 mb-3" th:open="${#lists.isEmpty(familias)}">
+        <summary class="fw-semibold"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo trámite</summary>
+        <form th:action="@{/tramites/configuracion}" method="post" class="row g-2 mt-1 small">
+            <div class="col-md-6">
+                <label class="form-label mb-0" for="nombre">Nombre del trámite, como lo verá el contribuyente</label>
+                <input id="nombre" name="nombre" class="form-control form-control-sm" maxlength="200" required placeholder="Por ejemplo: Permiso de evento en la vía pública">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-0" for="codigo">Código corto</label>
+                <input id="codigo" name="codigo" class="form-control form-control-sm" maxlength="30" required placeholder="EVENTO-VIA-PUBLICA">
+                <div class="form-text">Va en la dirección del portal. No cambia entre versiones.</div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-0" for="tasa">Tasa (Gs.)</label>
+                <input id="tasa" name="tasa" type="number" min="0" step="1000" class="form-control form-control-sm" placeholder="0 = sin costo">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label mb-0" for="dependenciaRecepcionId">Oficina que recibe las solicitudes (mesa virtual)</label>
+                <select id="dependenciaRecepcionId" name="dependenciaRecepcionId" class="form-select form-select-sm" required>
+                    <option value="" selected disabled>Seleccione…</option>
+                    <optgroup th:each="g : ${dependenciasAgrupadas}" th:label="${g.etiqueta}">
+                        <option th:each="op : ${g.opciones}" th:value="${op.id}" th:text="${op.texto}"></option>
+                    </optgroup>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-0" for="diasAdmision">Días hábiles para admitir</label>
+                <input id="diasAdmision" name="diasAdmision" type="number" min="1" max="60" value="2" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label mb-0" for="diasObservacion">Días para responder una observación</label>
+                <input id="diasObservacion" name="diasObservacion" type="number" min="1" max="90" value="10" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label mb-0" for="descripcion">Descripción para el contribuyente</label>
+                <textarea id="descripcion" name="descripcion" rows="2" maxlength="2000" class="form-control form-control-sm"
+                          placeholder="Para qué sirve el trámite y quién lo pide"></textarea>
+            </div>
+            <div class="col-12"><button type="submit" class="btn btn-primary btn-sm">Crear borrador</button></div>
+        </form>
+    </details>
+
+    <div class="table-responsive bg-white border rounded-3" th:unless="${#lists.isEmpty(familias)}">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+            <tr><th>Trámite</th><th>Código</th><th>En el portal</th><th>En preparación</th><th class="text-end">Solicitudes abiertas</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${familias}">
+                <td class="fw-semibold" th:text="${f.nombre}"></td>
+                <td><code th:text="${f.familia}"></code></td>
+                <td>
+                    <th:block th:if="${f.publicada}">
+                        <span class="estado estado-FINALIZADA" th:text="'Versión ' + ${f.publicada.version}"></span>
+                        <a th:href="@{/tramites/configuracion/{id}(id=${f.publicada.id})}" class="ms-1">ver</a>
+                    </th:block>
+                    <span th:unless="${f.publicada}" class="text-muted">No publicado</span>
+                </td>
+                <td>
+                    <a th:if="${f.enEdicion}" th:href="@{/tramites/configuracion/{id}(id=${f.enEdicion.id})}"
+                       th:text="'Versión ' + ${f.enEdicion.version} + ' · ' + ${f.enEdicion.estadoDescripcion}"></a>
+                    <form th:unless="${f.enEdicion}" th:action="@{/tramites/configuracion/familias/{fam}/nueva-version(fam=${f.familia})}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil" aria-hidden="true"></i> Crear versión nueva para modificar</button>
+                    </form>
+                </td>
+                <td class="text-end" th:text="${f.abiertas}"></td>
+                <td>
+                    <details th:if="${f.publicada}">
+                        <summary class="small text-danger">Retirar del portal</summary>
+                        <form th:action="@{/tramites/configuracion/familias/{fam}/retirar(fam=${f.familia})}" method="post" class="mt-1">
+                            <input name="motivo" class="form-control form-control-sm mb-1" maxlength="2000" required placeholder="Motivo">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Retirar</button>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+</body>
+</html>

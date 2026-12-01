@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ventanilla - Gestión Documental</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('presencial')}"></aside>
+<div class="container-fluid py-3 px-4">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">Atender en ventanilla</h1>
+            <div class="cabecera-detalle">Para quien se presenta en persona: el trámite sigue el mismo recorrido que los del portal y la persona lo puede seguir en línea con su cédula.</div>
+        </div>
+        <span class="small fw-semibold" th:text="${usuario.username}">usuario</span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
+
+    <div class="row g-3">
+        <div class="col-lg-4">
+            <section class="bg-white border rounded-3 p-3">
+                <h2 class="h6 fw-semibold">1. Elija el trámite</h2>
+                <p th:if="${#lists.isEmpty(tramites)}" class="small text-muted mb-0">Su oficina no recibe trámites publicados.</p>
+                <div class="list-group list-group-flush small">
+                    <a th:each="t : ${tramites}" th:href="@{/tramites/presencial/{f}(f=${t.familia})}"
+                       class="list-group-item list-group-item-action"
+                       th:classappend="${f != null and f.tipo.familia == t.familia} ? 'active'">
+                        <div class="fw-semibold" th:text="${t.nombre}"></div>
+                        <div th:text="${t.tieneTasa()} ? 'Tasa: Gs. ' + ${#numbers.formatInteger(t.tasaGuaranies, 1, 'POINT')} : 'Sin tasa'"></div>
+                    </a>
+                </div>
+            </section>
+        </div>
+        <div class="col-lg-8" th:if="${f != null}" th:with="t=${f.tipo}">
+            <form th:action="@{/tramites/presencial/{f}(f=${t.familia})}" method="post" enctype="multipart/form-data" class="bg-white border rounded-3 p-3 small">
+                <h2 class="h6 fw-semibold" th:text="${t.nombre}"></h2>
+
+                <h3 class="h6 mt-3">2. Persona que presenta</h3>
+                <p class="text-muted mb-2">Verifique la cédula original. Si la persona ya usa el portal, se asocia a su cuenta y su nombre no cambia.</p>
+                <div class="row g-2">
+                    <div class="col-md-4"><label class="form-label mb-0" for="documento">Cédula *</label>
+                        <input id="documento" name="documento" class="form-control form-control-sm" required maxlength="20" inputmode="numeric" autocomplete="off"></div>
+                    <div class="col-md-4"><label class="form-label mb-0" for="nombres">Nombres *</label>
+                        <input id="nombres" name="nombres" class="form-control form-control-sm" required maxlength="150" autocomplete="off"></div>
+                    <div class="col-md-4"><label class="form-label mb-0" for="apellidos">Apellidos *</label>
+                        <input id="apellidos" name="apellidos" class="form-control form-control-sm" required maxlength="150" autocomplete="off"></div>
+                    <div class="col-md-6"><label class="form-label mb-0" for="correo">Correo (para avisarle)</label>
+                        <input id="correo" name="correo" type="email" class="form-control form-control-sm" maxlength="150" autocomplete="off"></div>
+                    <div class="col-md-6"><label class="form-label mb-0" for="telefono">Teléfono</label>
+                        <input id="telefono" name="telefono" class="form-control form-control-sm" maxlength="40" autocomplete="off"></div>
+                </div>
+
+                <h3 class="h6 mt-4">3. Datos del trámite</h3>
+                <div class="mb-2" th:each="c : ${f.campos}">
+                    <label class="form-label mb-0" th:for="'campo_' + ${c.clave}"><span th:text="${c.etiqueta}"></span><span th:if="${c.obligatorio}"> *</span></label>
+                    <textarea th:if="${c.largoMaximo > 200}" class="form-control form-control-sm" rows="2" th:id="'campo_' + ${c.clave}" th:name="'campo_' + ${c.clave}"
+                              th:attr="maxlength=${c.largoMaximo}" th:required="${c.obligatorio}"></textarea>
+                    <input th:unless="${c.largoMaximo > 200}" class="form-control form-control-sm" th:id="'campo_' + ${c.clave}" th:name="'campo_' + ${c.clave}"
+                           th:attr="maxlength=${c.largoMaximo}" th:required="${c.obligatorio}">
+                    <div th:if="${c.ayuda}" class="form-text" th:text="${c.ayuda}"></div>
+                </div>
+
+                <h3 class="h6 mt-4">4. Documentos (escaneados en PDF)</h3>
+                <div class="mb-2" th:each="r : ${f.requisitos}">
+                    <label class="form-label mb-0" th:for="'requisito_' + ${r.id}"><span th:text="${r.descripcion}"></span><span th:if="${r.obligatorio}"> *</span></label>
+                    <input type="file" accept="application/pdf,.pdf" class="form-control form-control-sm" th:id="'requisito_' + ${r.id}"
+                           th:name="'requisito_' + ${r.id}" th:required="${r.obligatorio}">
+                </div>
+
+                <th:block th:if="${t.tieneTasa()}">
+                    <h3 class="h6 mt-4">5. Pago en caja</h3>
+                    <label class="form-label mb-0" for="reciboCaja" th:text="'Número de recibo de caja (tasa Gs. ' + ${#numbers.formatInteger(t.tasaGuaranies, 1, 'POINT')} + ') *'"></label>
+                    <input id="reciboCaja" name="reciboCaja" class="form-control form-control-sm" required maxlength="60" autocomplete="off">
+                </th:block>
+
+                <div class="d-flex gap-2 align-items-center mt-4">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check2-circle" aria-hidden="true"></i> Registrar solicitud</button>
+                    <span class="text-muted">Queda registrada a su nombre en la bitácora.</span>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-8" th:if="${f == null and !#lists.isEmpty(tramites)}">
+            <div class="alert alert-secondary small">Elija a la izquierda el trámite que la persona viene a presentar.</div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

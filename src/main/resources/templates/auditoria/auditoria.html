@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auditoría - Gestión Documental</title>
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/vendor/bootstrap-icons/bootstrap-icons.css}">
+    <link rel="stylesheet" th:href="@{/css/institucional.css}">
+    <link rel="stylesheet" th:href="@{/css/portal.css}">
+</head>
+<body class="con-lateral">
+<th:block th:replace="~{fragments/marca :: franjaAmbiente}"></th:block>
+<aside th:replace="~{tramites/lateral :: lateral('auditoria')}"></aside>
+<div class="container-fluid py-3 px-4">
+    <div class="cabecera">
+        <div>
+            <h1 class="cabecera-titulo">Auditoría</h1>
+            <div class="cabecera-detalle">Solo lectura. Las bitácoras no se pueden modificar ni borrar. Consultar la actividad de una persona y exportar queda registrado.</div>
+        </div>
+        <span class="small fw-semibold" th:text="${usuario.username}">usuario</span>
+    </div>
+    <div th:if="${error}" class="alert alert-danger small" role="alert" th:text="${error}"></div>
+
+    <ul class="nav nav-tabs small mb-3">
+        <li class="nav-item"><a class="nav-link" th:classappend="${seccion == 'usuarios'} ? 'active'" th:href="@{/auditoria/usuarios}"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Actividad de usuarios</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${seccion == 'tramites'} ? 'active'" th:href="@{/auditoria/tramites}"><i class="bi bi-journal-text" aria-hidden="true"></i> Bitácora de trámites</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${seccion == 'inicios'} ? 'active'" th:href="@{/auditoria/inicios}"><i class="bi bi-door-open" aria-hidden="true"></i> Inicios de sesión</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${seccion == 'configuracion'} ? 'active'" th:href="@{/auditoria/configuracion}"><i class="bi bi-gear" aria-hidden="true"></i> Cambios de configuración</a></li>
+        <li class="nav-item"><a class="nav-link" th:href="@{/tramites/metricas(porFuncionario=true)}"><i class="bi bi-people" aria-hidden="true"></i> Decisiones por funcionario</a></li>
+    </ul>
+
+    <!-- Actividad de usuarios -->
+    <th:block th:if="${seccion == 'usuarios'}">
+        <form th:action="@{/auditoria/usuarios}" method="get" class="row g-2 align-items-end bg-white border rounded-3 p-2 m-0 mb-3 small">
+            <div class="col-md-5">
+                <label class="form-label mb-0" for="usuarioId">Usuario</label>
+                <select id="usuarioId" name="usuarioId" class="form-select form-select-sm" required>
+                    <option value="" disabled th:selected="${usuarioId == null}">Seleccione…</option>
+                    <option th:each="u : ${usuarios}" th:value="${u.id}" th:text="${u.nombreCompleto} + ' (' + ${u.username} + ')' + (${u.activo} ? '' : ' · de baja')"
+                            th:selected="${u.id == usuarioId}"></option>
+                </select>
+            </div>
+            <div class="col-auto"><label class="form-label mb-0" for="desde">Desde</label>
+                <input type="date" id="desde" name="desde" class="form-control form-control-sm" th:value="${desde}"></div>
+            <div class="col-auto"><label class="form-label mb-0" for="hasta">Hasta</label>
+                <input type="date" id="hasta" name="hasta" class="form-control form-control-sm" th:value="${hasta}"></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Ver actividad (queda registrado)</button></div>
+        </form>
+        <div th:if="${actividad != null}" class="bg-white border rounded-3 p-3">
+            <p th:if="${#lists.isEmpty(actividad)}" class="small text-muted mb-0">Sin actividad en el período.</p>
+            <table th:unless="${#lists.isEmpty(actividad)}" class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Dónde</th><th>Acción</th><th>Sobre</th><th>Detalle</th><th>IP</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${actividad}">
+                    <td class="text-nowrap" th:text="${#temporals.format(a.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${a.origen}"></td>
+                    <td><span class="fw-semibold" th:classappend="${a.accion == 'Intento fallido'} ? 'vencida'" th:text="${a.accion}"></span></td>
+                    <td th:text="${a.referencia}"></td>
+                    <td th:text="${a.detalle}"></td>
+                    <td class="text-muted" th:text="${a.ip}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <!-- Bitácora de trámites -->
+    <th:block th:if="${seccion == 'tramites'}">
+        <form th:action="@{/auditoria/tramites}" method="get" class="row g-2 align-items-end bg-white border rounded-3 p-2 m-0 mb-3 small">
+            <div class="col-md-3"><label class="form-label mb-0" for="texto">Buscar</label>
+                <input id="texto" name="texto" class="form-control form-control-sm" th:value="${texto}" placeholder="Solicitud, expediente, persona o texto"></div>
+            <div class="col-md-3"><label class="form-label mb-0" for="tipo">Evento</label>
+                <select id="tipo" name="tipo" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option th:each="x : ${tiposEvento}" th:value="${x}" th:text="${x}" th:selected="${x == tipo}"></option>
+                </select></div>
+            <div class="col-auto"><label class="form-label mb-0" for="tdesde">Desde</label>
+                <input type="date" id="tdesde" name="desde" class="form-control form-control-sm" th:value="${desde}"></div>
+            <div class="col-auto"><label class="form-label mb-0" for="thasta">Hasta</label>
+                <input type="date" id="thasta" name="hasta" class="form-control form-control-sm" th:value="${hasta}"></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Buscar</button></div>
+            <div class="col-auto ms-auto"><a class="btn btn-outline-primary btn-sm" th:href="@{/auditoria/tramites.csv(desde=${desde},hasta=${hasta},tipo=${tipo},texto=${texto})}">
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i> Exportar (queda registrado)</a></div>
+        </form>
+        <div class="bg-white border rounded-3 p-3">
+            <p th:if="${#lists.isEmpty(eventos)}" class="small text-muted mb-0">Sin eventos con esos filtros.</p>
+            <table th:unless="${#lists.isEmpty(eventos)}" class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Solicitud</th><th>Trámite</th><th>Evento</th><th>Quién</th><th>Detalle</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${eventos}">
+                    <td class="text-nowrap" th:text="${#temporals.format(e.fecha, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td class="text-nowrap"><a th:href="@{/auditoria/solicitudes/{id}(id=${e.solicitudId})}" th:text="${e.numero}"></a>
+                        <div class="text-muted" th:if="${e.expediente}" th:text="${e.expediente}"></div></td>
+                    <td th:text="${e.tramite}"></td>
+                    <td><code th:text="${e.tipoEvento}"></code></td>
+                    <td th:text="${e.actor}"></td>
+                    <td class="text-break" th:text="${e.detalle}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <!-- Inicios de sesión -->
+    <th:block th:if="${seccion == 'inicios'}">
+        <form th:action="@{/auditoria/inicios}" method="get" class="row g-2 align-items-end bg-white border rounded-3 p-2 m-0 mb-3 small">
+            <div class="col-md-3"><label class="form-label mb-0" for="cuenta">Cuenta</label>
+                <input id="cuenta" name="cuenta" class="form-control form-control-sm" th:value="${cuenta}" placeholder="usuario o cédula"></div>
+            <div class="col-md-2"><label class="form-label mb-0" for="resultado">Resultado</label>
+                <select id="resultado" name="resultado" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    <option value="ok" th:selected="${resultado == 'ok'}">Exitosos</option>
+                    <option value="fallido" th:selected="${resultado == 'fallido'}">Fallidos</option>
+                </select></div>
+            <div class="col-auto"><label class="form-label mb-0" for="idesde">Desde</label>
+                <input type="date" id="idesde" name="desde" class="form-control form-control-sm" th:value="${desde}"></div>
+            <div class="col-auto"><label class="form-label mb-0" for="ihasta">Hasta</label>
+                <input type="date" id="ihasta" name="hasta" class="form-control form-control-sm" th:value="${hasta}"></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Buscar</button></div>
+        </form>
+        <div class="bg-white border rounded-3 p-3">
+            <p th:if="${#lists.isEmpty(inicios)}" class="small text-muted mb-0">Sin inicios de sesión con esos filtros.</p>
+            <table th:unless="${#lists.isEmpty(inicios)}" class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Dónde</th><th>Cuenta</th><th>Resultado</th><th>IP</th><th>Navegador</th></tr></thead>
+                <tbody>
+                <tr th:each="i : ${inicios}" th:classappend="${!i.exito} ? 'table-warning'">
+                    <td class="text-nowrap" th:text="${#temporals.format(i.fechaHora, 'dd/MM/yyyy HH:mm:ss')}"></td>
+                    <td th:text="${i.tipo == 'PORTAL'} ? 'Portal' : 'Sistema interno'"></td>
+                    <td th:text="${i.cuenta}"></td>
+                    <td th:text="${i.exito} ? 'Entró' : ('Fallido: ' + ${i.motivo})"></td>
+                    <td th:text="${i.direccionIp}"></td>
+                    <td class="text-muted text-truncate" style="max-width: 18rem;" th:text="${i.navegador}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+
+    <!-- Cambios de configuración -->
+    <th:block th:if="${seccion == 'configuracion'}">
+        <form th:action="@{/auditoria/configuracion}" method="get" class="row g-2 align-items-end bg-white border rounded-3 p-2 m-0 mb-3 small">
+            <div class="col-auto"><label class="form-label mb-0" for="cdesde">Desde</label>
+                <input type="date" id="cdesde" name="desde" class="form-control form-control-sm" th:value="${desde}"></div>
+            <div class="col-auto"><label class="form-label mb-0" for="chasta">Hasta</label>
+                <input type="date" id="chasta" name="hasta" class="form-control form-control-sm" th:value="${hasta}"></div>
+            <div class="col-auto"><button type="submit" class="btn btn-primary btn-sm">Ver</button></div>
+        </form>
+        <div class="bg-white border rounded-3 p-3">
+            <p class="small text-muted">Cambios en los trámites (crear, mapear, publicar, retirar) y consultas a datos sensibles.</p>
+            <p th:if="${#lists.isEmpty(cambios)}" class="small text-muted mb-0">Sin cambios en el período.</p>
+            <table th:unless="${#lists.isEmpty(cambios)}" class="table table-sm small align-middle mb-0">
+                <thead><tr><th>Fecha</th><th>Quién</th><th>Acción</th><th>Detalle</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${cambios}">
+                    <td class="text-nowrap" th:text="${#temporals.format(c.fechaHora, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${c.usuario.nombreCompleto} + ' (' + ${c.usuario.username} + ')'"></td>
+                    <td><code th:text="${c.accion}"></code></td>
+                    <td th:text="${c.detalle}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </th:block>
+</div>
+</body>
+</html>
